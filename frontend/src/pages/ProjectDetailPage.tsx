@@ -543,7 +543,7 @@ export function ProjectDetailPage() {
       {project.places.length > 0 && (
         <div className="card">
           <h3 className="mb-3 font-display text-lg font-semibold">{t('projects.mapTitle')}</h3>
-          <MapView markers={mapMarkers} polygons={mapPolygons} />
+          <MapView markers={mapMarkers} polygons={mapPolygons} zoomable />
         </div>
       )}
 

@@ -11,6 +11,7 @@ interface MapViewProps {
   polygons?: MapPolygon[]
   height?: string
   connectMarkers?: boolean
+  zoomable?: boolean
 }
 
 function MapLoading({ height }: { height: string }) {

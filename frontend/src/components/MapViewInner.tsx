@@ -10,12 +10,12 @@ const TILE_LAYERS = {
   light: {
     url: '/api/tiles/light/{z}/{x}/{y}.png',
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',
   },
   dark: {
     url: '/api/tiles/dark/{z}/{x}/{y}.png',
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> &middot; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>',
   },
 } as const
 
@@ -46,6 +46,8 @@ interface MapViewInnerProps {
   height?: string
   /** Draw a dashed animated route connecting the markers in order (trip maps). */
   connectMarkers?: boolean
+  /** Allow zooming via controls, wheel, double-click, pinch, and keyboard. */
+  zoomable?: boolean
 }
 
 // Brand pin colours, rotating by marker order (spec §6.5): magenta, coral,
@@ -99,6 +101,7 @@ export default function MapViewInner({
   polygons = EMPTY_POLYGONS,
   height = '350px',
   connectMarkers = false,
+  zoomable = false,
 }: MapViewInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -112,14 +115,28 @@ export default function MapViewInner({
     if (!containerRef.current || mapRef.current) return
 
     const map = L.map(containerRef.current, {
+      attributionControl: false,
       zoomControl: false,
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
-      touchZoom: false,
-      boxZoom: false,
-      keyboard: false,
+      scrollWheelZoom: zoomable,
+      doubleClickZoom: zoomable,
+      touchZoom: zoomable,
+      boxZoom: zoomable,
+      keyboard: zoomable,
       dragging: true,
     } as L.MapOptions)
+
+    // Drop the default Leaflet + flag prefix so only the compact tile credit remains.
+    L.control.attribution({ prefix: false }).addTo(map)
+
+    if (zoomable) {
+      L.control
+        .zoom({
+          position: 'topleft',
+          zoomInTitle: t('map.zoomIn'),
+          zoomOutTitle: t('map.zoomOut'),
+        })
+        .addTo(map)
+    }
 
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
