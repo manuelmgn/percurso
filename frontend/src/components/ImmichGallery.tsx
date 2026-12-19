@@ -100,6 +100,7 @@ export function ImmichAlbumPickerModal({
             {t('trip.immichPickerTitle')}
           </h3>
           <button
+            type="button"
             onClick={onClose}
             aria-label={t('lightbox.close')}
             className="grid h-8 w-8 place-items-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink"
@@ -136,6 +137,7 @@ export function ImmichAlbumPickerModal({
               return (
                 <button
                   key={album.id}
+                  type="button"
                   onClick={() => handleChoose(album)}
                   disabled={savingId !== null}
                   className={`flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors disabled:opacity-50 ${

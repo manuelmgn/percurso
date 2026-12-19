@@ -213,14 +213,16 @@ export function TripEditPage() {
     let finalLinks = externalLinks
     if (!isEdit && linkDraft.trim()) {
       const url = linkDraft.trim()
-      let valid = false
+      let parsed: URL | null = null
       try {
-        const parsed = new URL(url)
-        valid = parsed.protocol === 'http:' || parsed.protocol === 'https:'
+        const candidate = new URL(url)
+        if (candidate.protocol === 'http:' || candidate.protocol === 'https:') {
+          parsed = candidate
+        }
       } catch {
-        valid = false
+        parsed = null
       }
-      if (!valid) {
+      if (!parsed) {
         setError(t('trip.linkErrorInvalid'))
         return
       }
@@ -228,8 +230,16 @@ export function TripEditPage() {
         setError(t('trip.linkErrorMax'))
         return
       }
-      const key = url.replace(/\/+$/, '').toLowerCase()
-      if (!externalLinks.some((l) => l.replace(/\/+$/, '').toLowerCase() === key)) {
+      const dedupKey = (raw: string) => {
+        try {
+          const u = new URL(raw)
+          return `${u.protocol.toLowerCase()}//${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`
+        } catch {
+          return raw.replace(/\/+$/, '')
+        }
+      }
+      const key = dedupKey(url)
+      if (!externalLinks.some((l) => dedupKey(l) === key)) {
         finalLinks = [...externalLinks, url]
       }
     }

@@ -10,6 +10,15 @@ import type { ImmichAlbumSummary, ImmichStatus } from '@/types'
 const MAX_LINKS = 3
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024
 
+function linkDedupKey(raw: string): string {
+  try {
+    const parsed = new URL(raw)
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`
+  } catch {
+    return raw.replace(/\/+$/, '')
+  }
+}
+
 interface TripCreateExtrasProps {
   links: string[]
   onLinksChange: (links: string[]) => void
@@ -77,8 +86,8 @@ export function TripCreateExtras({
       setLinkError(t('trip.linkErrorMax'))
       return
     }
-    const key = url.replace(/\/+$/, '').toLowerCase()
-    if (links.some((l) => l.replace(/\/+$/, '').toLowerCase() === key)) {
+    const key = linkDedupKey(url)
+    if (links.some((l) => linkDedupKey(l) === key)) {
       setLinkError(t('trip.linkErrorDuplicate'))
       return
     }
@@ -125,7 +134,7 @@ export function TripCreateExtras({
             <LinkIcon size={13} aria-hidden="true" />
             {t('tripEdit.addLinksBtn')}
             {links.length > 0 && (
-              <span className="rounded-full bg-primary/15 px-1.5 py-0.2 text-[11px] font-semibold">
+              <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none">
                 {links.length}
               </span>
             )}
@@ -140,7 +149,7 @@ export function TripCreateExtras({
             <ImageIcon size={13} aria-hidden="true" />
             {t('tripEdit.addPhotosBtn')}
             {photos.length > 0 && (
-              <span className="rounded-full bg-primary/15 px-1.5 py-0.2 text-[11px] font-semibold">
+              <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none">
                 {photos.length}
               </span>
             )}
