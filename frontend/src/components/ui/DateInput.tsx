@@ -17,16 +17,24 @@ const isoToDisplay = (iso: string): string => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ''
 }
 
-// Returns an ISO date only for a real calendar date (rejects 31/02 etc.).
-const displayToIso = (text: string): string => {
-  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text)
+const expandTwoDigitYear = (twoDigitYear: number, currentYear = new Date().getFullYear()): number => {
+  const candidate = 2000 + twoDigitYear
+  return candidate <= currentYear ? candidate : 1900 + twoDigitYear
+}
+
+// Returns an ISO date only for a real calendar date (rejects 31/02, 29/02 on
+// non-leap years, etc.). Accepts both dd/mm/aaaa and dd/mm/aa (6 digits).
+export const displayToIso = (text: string, currentYear = new Date().getFullYear()): string => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(text)
   if (!m) return ''
-  const [d, mo, y] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const d = Number(m[1])
+  const mo = Number(m[2])
+  const y = m[3].length === 2 ? expandTwoDigitYear(Number(m[3]), currentYear) : Number(m[3])
   const date = new Date(Date.UTC(y, mo - 1, d))
   if (y < 1000 || date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) {
     return ''
   }
-  return `${m[3]}-${m[2]}-${m[1]}`
+  return `${String(y).padStart(4, '0')}-${m[2]}-${m[1]}`
 }
 
 // Keeps digits only and re-inserts the slashes as the user types.
@@ -45,6 +53,7 @@ const maskDigits = (raw: string): string => {
 export function DateInput({ id, value, onChange, required, min, placeholder }: DateInputProps) {
   const { t } = useTranslation()
   const [text, setText] = useState(isoToDisplay(value))
+  const inputRef = useRef<HTMLInputElement>(null)
   const pickerRef = useRef<HTMLInputElement>(null)
 
   // Sync from the parent only when it changed the value itself (load,
@@ -59,7 +68,20 @@ export function DateInput({ id, value, onChange, required, min, placeholder }: D
     onChange(displayToIso(masked))
   }
 
-  const invalid = text.length === 10 && displayToIso(text) === ''
+  // When leaving the field with a valid 2-digit year (dd/mm/aa), expand it
+  // visually to dd/mm/aaaa so the resolved century is explicit.
+  const handleBlur = () => {
+    const iso = displayToIso(text)
+    if (iso) {
+      setText(isoToDisplay(iso))
+    }
+  }
+
+  const invalid = (text.length === 8 || text.length === 10) && displayToIso(text) === ''
+
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(invalid ? t('dateInput.invalid') : '')
+  }, [invalid, t])
 
   const openPicker = () => {
     const el = pickerRef.current
@@ -75,6 +97,7 @@ export function DateInput({ id, value, onChange, required, min, placeholder }: D
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         inputMode="numeric"
@@ -83,9 +106,10 @@ export function DateInput({ id, value, onChange, required, min, placeholder }: D
         maxLength={10}
         value={text}
         onChange={handleChange}
+        onBlur={handleBlur}
         placeholder={placeholder ?? t('dateInput.placeholder')}
         aria-invalid={invalid || undefined}
-        pattern="\d{2}/\d{2}/\d{4}"
+        pattern="\d{2}/\d{2}/(\d{2}|\d{4})"
         title={t('dateInput.format')}
         className={`input pr-11 ${invalid ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : ''}`}
       />
