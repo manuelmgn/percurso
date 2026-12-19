@@ -59,6 +59,11 @@ export interface UserDirectoryItem {
   avatar_url: string | null
 }
 
+export interface SavedCompanion {
+  id: number
+  name: string
+}
+
 export interface MeResponse {
   user: User
   csrf_token: string

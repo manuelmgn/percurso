@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
 
-from app.models import User, Trip, TripPlace, TripProject, Place, Project, Photo, EntityType
+from app.models import User, Trip, TripPlace, TripProject, Place, Project, Photo, EntityType, SavedCompanion
 from app.sanitize import sanitize_notes
 from app.schemas import TripCreate, TripUpdate, ExternalLinkInput
 from app.services import visibility_service, project_service, notification_service, image_service, pin_service
@@ -64,8 +64,57 @@ def _normalise_external_links(links: list[ExternalLinkInput]) -> list[dict]:
     return result
 
 
+def parse_companions_text(raw: Optional[str]) -> list[str]:
+    """Split a comma-separated companions string into unique, trimmed names
+    (case-insensitive deduplication preserving the first casing)."""
+    if not raw:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for part in raw.split(","):
+        name = part.strip()[:100]
+        if not name:
+            continue
+        key = name.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        result.append(name)
+    return result
+
+
+def _normalise_companions_text(raw: Optional[str]) -> tuple[Optional[str], list[str]]:
+    names = parse_companions_text(raw)
+    normalised = ", ".join(names) or None
+    if normalised and len(normalised) > 512:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="A lista de companhia excede o limite máximo de 512 caracteres",
+        )
+    return normalised, names
+
+
+def _save_user_companions(db: Session, user_id: int, names: list[str]) -> None:
+    """Persist new non-user companion names for the acting user so they are
+    suggested on future trips."""
+    if not names:
+        return
+    norms = {n.casefold(): n for n in names}
+    existing = {
+        row[0]
+        for row in db.query(SavedCompanion.normalized_name).filter(
+            SavedCompanion.user_id == user_id,
+            SavedCompanion.normalized_name.in_(list(norms.keys())),
+        )
+    }
+    for norm, name in norms.items():
+        if norm not in existing:
+            db.add(SavedCompanion(user_id=user_id, name=name, normalized_name=norm))
+
+
 def create_trip(db: Session, user: User, data: TripCreate) -> Trip:
     end_date = data.end_date or data.start_date
+    companions_text, companion_names = _normalise_companions_text(data.companions_text)
 
     trip = Trip(
         title=(data.title or "").strip() or None,
@@ -74,12 +123,13 @@ def create_trip(db: Session, user: User, data: TripCreate) -> Trip:
         notes=sanitize_notes(data.notes),
         visibility=data.visibility,
         creator_id=user.id,
-        companions_text=data.companions_text,
+        companions_text=companions_text,
         external_links=_normalise_external_links(data.external_links) or None,
     )
     db.add(trip)
     db.flush()
 
+    _save_user_companions(db, user.id, companion_names)
     _update_relations(db, user, trip, data)
     db.commit()
     db.refresh(trip)
@@ -124,7 +174,9 @@ def update_trip(
     if data.visibility is not None:
         trip.visibility = data.visibility
     if data.companions_text is not None:
-        trip.companions_text = data.companions_text
+        companions_text, companion_names = _normalise_companions_text(data.companions_text)
+        trip.companions_text = companions_text
+        _save_user_companions(db, user.id, companion_names)
     if data.external_links is not None:
         trip.external_links = _normalise_external_links(data.external_links) or None
 

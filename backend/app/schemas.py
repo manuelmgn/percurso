@@ -83,6 +83,14 @@ class UserDirectoryItem(BaseModel):
     avatar_url: Optional[str] = None
 
 
+class SavedCompanionResponse(BaseModel):
+    """A non-user companion saved for the current user's autocomplete."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
 # --- Place schemas ---
 
 class PlaceBase(BaseModel):
@@ -289,7 +297,7 @@ class TripBase(BaseModel):
     end_date: Optional[date] = None
     notes: Optional[str] = None
     visibility: Visibility = Visibility.ALL
-    companions_text: Optional[str] = None
+    companions_text: Optional[str] = Field(None, max_length=512)
     external_links: list[ExternalLinkInput] = Field(default_factory=list, max_length=3)
 
 
@@ -314,7 +322,7 @@ class TripUpdate(BaseModel):
     end_date: Optional[date] = None
     notes: Optional[str] = None
     visibility: Optional[Visibility] = None
-    companions_text: Optional[str] = None
+    companions_text: Optional[str] = Field(None, max_length=512)
     # Replace the full list (1-3 links) or clear it with an empty list.
     external_links: Optional[list[ExternalLinkInput]] = Field(default=None, max_length=3)
     place_ids: Optional[list[int]] = None

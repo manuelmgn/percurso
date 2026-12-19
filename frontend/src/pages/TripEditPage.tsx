@@ -15,8 +15,13 @@ import { PageShell } from '@/components/PageShell'
 import { PillChecklist } from '@/components/ui/PillChecklist'
 import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFields'
 import { formatTripDateRange } from '@/utils/format'
-import { toggleId } from '@/utils/forms'
-import type { ProjectListItem, UserDirectoryItem, Visibility } from '@/types'
+import { toggleId, parseCompanionsText } from '@/utils/forms'
+import type { ProjectListItem, SavedCompanion, UserDirectoryItem, Visibility } from '@/types'
+
+type CompanionSuggestion =
+  | { kind: 'user'; user: UserDirectoryItem }
+  | { kind: 'saved'; name: string }
+  | { kind: 'create'; name: string }
 
 export function TripEditPage() {
   const { id } = useParams<{ id: string }>()
@@ -31,7 +36,9 @@ export function TripEditPage() {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [notes, setNotes] = useState('')
-  const [companionsText, setCompanionsText] = useState('')
+  const [otherCompanions, setOtherCompanions] = useState<string[]>([])
+  const [companionInput, setCompanionInput] = useState('')
+  const [savedCompanions, setSavedCompanions] = useState<SavedCompanion[]>([])
   const [visibility, setVisibility] = useState<Visibility>('all')
   const [places, setPlaces] = useState<PickedPlace[]>([])
   const [participantIds, setParticipantIds] = useState<number[]>([])
@@ -47,7 +54,7 @@ export function TripEditPage() {
 
   const isDirty = useDirtyForm(
     {
-      title, startDate, endDate, notes, companionsText, visibility,
+      title, startDate, endDate, notes, otherCompanions, companionInput, visibility,
       places, participantIds, visibleUserIds, projectIds,
     },
     isLoading,
@@ -60,11 +67,15 @@ export function TripEditPage() {
     let cancelled = false
     const load = async () => {
       try {
-        const allUsers = await api.users.directory()
-        const projectList = await api.projects.list()
+        const [allUsers, projectList, myCompanions] = await Promise.all([
+          api.users.directory(),
+          api.projects.list(),
+          api.me.companions(),
+        ])
         if (cancelled) return
         setUsers(allUsers.filter((u) => u.id !== user?.id))
         setProjects(projectList)
+        setSavedCompanions(myCompanions)
 
         if (isEdit) {
           const trip = await api.trips.get(Number(id))
@@ -73,7 +84,8 @@ export function TripEditPage() {
           setStartDate(trip.start_date)
           setEndDate(trip.end_date)
           setNotes(trip.notes || '')
-          setCompanionsText(trip.companions_text || '')
+          setOtherCompanions(parseCompanionsText(trip.companions_text))
+          setCompanionInput('')
           setVisibility(trip.visibility)
           setPlaces(
             trip.places.map((p) => ({
@@ -107,25 +119,61 @@ export function TripEditPage() {
     setProjectIds((prev) => (prev.includes(presetProjectId) ? prev : [...prev, presetProjectId]))
   }, [isEdit, presetProjectId, isDirty])
 
-  // Unified "Companhia" field: while the user types, matching users are
-  // suggested. Picking one turns them into a user companion (chip); text
-  // left unpicked stays in the input as free-text company.
+  // Unified "Companhia" field: existing users are tagged with an "@" prefix
+  // and non-user people are tagged as plain names (saved per user for future
+  // suggestions). Typing "@" narrows suggestions to app users only.
   const companions = users.filter((u) => participantIds.includes(u.id))
-  const companionQuery = companionsText.trim().toLowerCase()
-  const suggestions = companionQuery
-    ? users
+  const rawCompanionTrimmed = companionInput.trim()
+  const isUserOnlyQuery = rawCompanionTrimmed.startsWith('@')
+  const companionQuery = (isUserOnlyQuery ? rawCompanionTrimmed.slice(1) : rawCompanionTrimmed).toLowerCase()
+  const selectedOtherKeys = new Set(otherCompanions.map((n) => n.toLowerCase()))
+
+  const userSuggestions: CompanionSuggestion[] = users
+    .filter(
+      (u) =>
+        !participantIds.includes(u.id) &&
+        (!companionQuery || u.username.toLowerCase().includes(companionQuery))
+    )
+    .slice(0, 6)
+    .map((u) => ({ kind: 'user', user: u }))
+
+  const savedSuggestions: CompanionSuggestion[] = isUserOnlyQuery
+    ? []
+    : savedCompanions
         .filter(
-          (u) =>
-            !participantIds.includes(u.id) &&
-            u.username.toLowerCase().includes(companionQuery)
+          (c) =>
+            !selectedOtherKeys.has(c.name.toLowerCase()) &&
+            (!companionQuery || c.name.toLowerCase().includes(companionQuery))
         )
         .slice(0, 6)
-    : []
+        .map((c) => ({ kind: 'saved', name: c.name }))
 
-  const addCompanion = (u: UserDirectoryItem | undefined) => {
-    if (!u) return
-    setParticipantIds((prev) => (prev.includes(u.id) ? prev : [...prev, u.id]))
-    setCompanionsText('')
+  const suggestions: CompanionSuggestion[] = [...userSuggestions, ...savedSuggestions].slice(0, 8)
+  const cleanNewName = !isUserOnlyQuery ? rawCompanionTrimmed.replace(/,/g, '').trim().slice(0, 100) : ''
+  if (
+    cleanNewName &&
+    !selectedOtherKeys.has(cleanNewName.toLowerCase()) &&
+    !savedSuggestions.some((s) => s.kind === 'saved' && s.name.toLowerCase() === cleanNewName.toLowerCase())
+  ) {
+    suggestions.push({ kind: 'create', name: cleanNewName })
+  }
+
+  const addOtherCompanion = (rawName: string) => {
+    const cleaned = rawName.trim().slice(0, 100)
+    if (!cleaned) return
+    setOtherCompanions((prev) =>
+      prev.some((n) => n.toLowerCase() === cleaned.toLowerCase()) ? prev : [...prev, cleaned]
+    )
+  }
+
+  const pickCompanionSuggestion = (item: CompanionSuggestion | undefined) => {
+    if (!item) return
+    if (item.kind === 'user') {
+      setParticipantIds((prev) => (prev.includes(item.user.id) ? prev : [...prev, item.user.id]))
+    } else {
+      addOtherCompanion(item.name)
+    }
+    setCompanionInput('')
     setCompanionHighlight(0)
     setCompanionsOpen(false)
   }
@@ -152,6 +200,22 @@ export function TripEditPage() {
     }
     setIsSubmitting(true)
 
+    // Merge any unconfirmed text left in the companion input so typing a name
+    // and clicking Save without pressing Enter never silently drops it.
+    let finalParticipantIds = participantIds
+    let finalOtherCompanions = otherCompanions
+    const pendingTrimmed = companionInput.trim()
+    if (pendingTrimmed) {
+      if (pendingTrimmed.startsWith('@')) {
+        const matched = users.find((u) => u.username.toLowerCase() === pendingTrimmed.slice(1).toLowerCase())
+        if (matched && !finalParticipantIds.includes(matched.id)) {
+          finalParticipantIds = [...finalParticipantIds, matched.id]
+        }
+      } else {
+        finalOtherCompanions = parseCompanionsText([...otherCompanions, pendingTrimmed].join(','))
+      }
+    }
+
     // Drop visit days left outside the (possibly edited) trip range.
     const effectiveEnd = endDate || startDate
     const data = {
@@ -161,14 +225,14 @@ export function TripEditPage() {
       // In edit mode send the raw value: `|| undefined` would drop the key
       // and make clearing notes/companions impossible.
       notes: isEdit ? notes : notesToHtml(notes),
-      companions_text: companionsText,
+      companions_text: finalOtherCompanions.join(', '),
       visibility,
       stops: places.map((p) => ({
         place_id: p.id,
         visit_dates: (p.visit_dates ?? []).filter((d) => d >= startDate && d <= effectiveEnd),
       })),
       project_ids: projectIds,
-      participant_ids: participantIds,
+      participant_ids: finalParticipantIds,
       visible_user_ids: visibility === 'specific' ? visibleUserIds : [],
     }
 
@@ -278,26 +342,42 @@ export function TripEditPage() {
             <div className="relative">
               <div
                 className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-pill border border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:focus-within:ring-offset-bg"
-                onBlur={suggestions.length > 0 ? (e) => {
+                onBlur={(e) => {
                   // Close the dropdown unless focus moved to one of its
                   // options (option mousedown keeps focus inside).
                   if (!e.currentTarget.contains(e.relatedTarget as Node)) {
                     setCompanionHighlight(0)
                     setCompanionsOpen(false)
                   }
-                } : undefined}
+                }}
               >
                 {companions.map((u) => (
                   <span
-                    key={u.id}
+                    key={`user-${u.id}`}
                     className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-100 py-1 pl-3 pr-1.5 text-sm text-primary-800 dark:border-primary/40 dark:bg-primary-900/30 dark:text-primary-200"
                   >
-                    {u.username}
+                    @{u.username}
                     <button
                       type="button"
                       onClick={() => setParticipantIds((prev) => prev.filter((x) => x !== u.id))}
                       className="inline-flex h-4 w-4 items-center justify-center rounded-full text-primary-700/70 transition-colors hover:bg-primary-100 hover:text-primary-900 dark:text-primary-300/70 dark:hover:bg-primary-900/50 dark:hover:text-primary-100"
-                      aria-label={t('tripEdit.removeCompanion', { name: u.username })}
+                      aria-label={t('tripEdit.removeCompanion', { name: `@${u.username}` })}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                {otherCompanions.map((name) => (
+                  <span
+                    key={`other-${name.toLowerCase()}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-fill py-1 pl-3 pr-1.5 text-sm text-ink"
+                  >
+                    {name}
+                    <button
+                      type="button"
+                      onClick={() => setOtherCompanions((prev) => prev.filter((x) => x !== name))}
+                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted transition-colors hover:bg-line hover:text-ink"
+                      aria-label={t('tripEdit.removeCompanion', { name })}
                     >
                       ×
                     </button>
@@ -307,9 +387,23 @@ export function TripEditPage() {
                   id="companions"
                   type="text"
                   className="min-w-[10rem] flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted"
-                  value={companionsText}
+                  value={companionInput}
+                  onFocus={() => setCompanionsOpen(true)}
                   onChange={(e) => {
-                    setCompanionsText(e.target.value)
+                    const val = e.target.value
+                    if (val.includes(',')) {
+                      const parts = val.split(',')
+                      const completed = parts.slice(0, -1)
+                      for (const part of completed) {
+                        const trimmed = part.trim()
+                        if (trimmed && !trimmed.startsWith('@')) {
+                          addOtherCompanion(trimmed)
+                        }
+                      }
+                      setCompanionInput(parts[parts.length - 1])
+                    } else {
+                      setCompanionInput(val)
+                    }
                     setCompanionHighlight(0)
                     setCompanionsOpen(true)
                   }}
@@ -321,14 +415,25 @@ export function TripEditPage() {
                     } else if (e.key === 'ArrowUp' && suggestions.length > 0) {
                       e.preventDefault()
                       setCompanionHighlight((i) => Math.max(i - 1, 0))
-                    } else if (e.key === 'Enter' && companionsOpen && suggestions.length > 0) {
-                      // Choosing the highlighted user beats submitting.
-                      e.preventDefault()
-                      addCompanion(suggestions[Math.min(companionHighlight, suggestions.length - 1)])
+                    } else if (e.key === 'Enter') {
+                      if (companionsOpen && suggestions.length > 0) {
+                        e.preventDefault()
+                        pickCompanionSuggestion(suggestions[Math.min(companionHighlight, suggestions.length - 1)])
+                      } else if (cleanNewName) {
+                        e.preventDefault()
+                        addOtherCompanion(cleanNewName)
+                        setCompanionInput('')
+                        setCompanionHighlight(0)
+                        setCompanionsOpen(false)
+                      }
                     } else if (e.key === 'Escape') {
                       setCompanionsOpen(false)
-                    } else if (e.key === 'Backspace' && companionsText === '' && companions.length > 0) {
-                      setParticipantIds((prev) => prev.slice(0, -1))
+                    } else if (e.key === 'Backspace' && companionInput === '') {
+                      if (otherCompanions.length > 0) {
+                        setOtherCompanions((prev) => prev.slice(0, -1))
+                      } else if (companions.length > 0) {
+                        setParticipantIds((prev) => prev.slice(0, -1))
+                      }
                     }
                   }}
                   placeholder={t('tripEdit.companionsPlaceholder')}
@@ -337,23 +442,38 @@ export function TripEditPage() {
               </div>
               {companionsOpen && suggestions.length > 0 && (
                 <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-line bg-surface shadow-pop">
-                  {suggestions.map((u, i) => (
-                    <li key={u.id}>
-                      <button
-                        type="button"
-                        // Keep focus in the input while picking a suggestion.
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => addCompanion(u)}
-                        className={`flex w-full items-center gap-2 px-4 py-2 text-left text-sm transition-colors ${
-                          i === Math.min(companionHighlight, suggestions.length - 1)
-                            ? 'bg-primary-tint text-ink dark:bg-primary-900/30'
-                            : 'text-ink hover:bg-line/50 dark:hover:bg-fill'
-                        }`}
-                      >
-                        {u.username}
-                      </button>
-                    </li>
-                  ))}
+                  {suggestions.map((item, i) => {
+                    const key =
+                      item.kind === 'user'
+                        ? `user-${item.user.id}`
+                        : item.kind === 'saved'
+                          ? `saved-${item.name.toLowerCase()}`
+                          : `create-${item.name.toLowerCase()}`
+                    const isHighlighted = i === Math.min(companionHighlight, suggestions.length - 1)
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          // Keep focus in the input while picking a suggestion.
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => pickCompanionSuggestion(item)}
+                          className={`flex w-full items-center gap-2 px-4 py-2 text-left text-sm transition-colors ${
+                            isHighlighted
+                              ? 'bg-primary-tint text-ink dark:bg-primary-900/30'
+                              : 'text-ink hover:bg-line/50 dark:hover:bg-fill'
+                          }`}
+                        >
+                          {item.kind === 'user' && (
+                            <span className="font-medium text-primary">@{item.user.username}</span>
+                          )}
+                          {item.kind === 'saved' && <span>{item.name}</span>}
+                          {item.kind === 'create' && (
+                            <span className="text-muted">+ {t('tripEdit.addCompanion', { name: item.name })}</span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </div>

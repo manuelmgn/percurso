@@ -17,7 +17,7 @@ from app.services import user_service, immich_service
 from app.routers import auth, me, users, places, projects, trips, trip_photos, activities, images, tiles, search, stats, admin, milestones, pins, notifications, push, immich
 
 # Import all models so they are registered with SQLAlchemy before create_all
-from app.models import User, Session, Place, UserPlace, Project, ProjectPlace, Trip, TripPlace, TripProject, Activity, Milestone, Pin, Notification, PushSubscription, Photo  # noqa: F401
+from app.models import User, Session, Place, UserPlace, Project, ProjectPlace, Trip, TripPlace, TripProject, Activity, Milestone, Pin, Notification, PushSubscription, Photo, SavedCompanion  # noqa: F401
 
 
 def _apply_lightweight_migrations():
@@ -139,6 +139,40 @@ def _apply_lightweight_migrations():
             continue
         with engine.begin() as conn:
             conn.execute(text(ddl))
+
+    # One-time backfill of user_companions from existing trips' companions_text
+    # (only when the table is still empty so explicitly deleted entries never
+    # get resurrected on restart).
+    if inspector.has_table("user_companions") and inspector.has_table("trips"):
+        from datetime import datetime, timezone
+        with engine.begin() as conn:
+            existing_count = conn.execute(text("SELECT COUNT(*) FROM user_companions")).scalar() or 0
+            if existing_count == 0:
+                trip_rows = conn.execute(
+                    text(
+                        "SELECT creator_id, companions_text FROM trips "
+                        "WHERE companions_text IS NOT NULL AND companions_text != ''"
+                    )
+                ).fetchall()
+                seen: set[tuple[int, str]] = set()
+                now = datetime.now(timezone.utc)
+                for creator_id, raw_text in trip_rows:
+                    for part in str(raw_text).split(","):
+                        name = part.strip()[:100]
+                        if not name:
+                            continue
+                        norm = name.casefold()
+                        key = (creator_id, norm)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        conn.execute(
+                            text(
+                                "INSERT INTO user_companions (user_id, name, normalized_name, created_at) "
+                                "VALUES (:uid, :name, :norm, :now)"
+                            ),
+                            {"uid": creator_id, "name": name, "norm": norm, "now": now},
+                        )
 
 
 @asynccontextmanager

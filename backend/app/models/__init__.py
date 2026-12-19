@@ -17,6 +17,7 @@ from app.models.milestone import Milestone
 from app.models.pin import Pin
 from app.models.notification import Notification, PushSubscription
 from app.models.photo import Photo
+from app.models.companion import SavedCompanion
 
 __all__ = [
     "User",
@@ -34,6 +35,7 @@ __all__ = [
     "Notification",
     "PushSubscription",
     "Photo",
+    "SavedCompanion",
     "UserRole",
     "ThemePreference",
     "Visibility",

@@ -4,6 +4,7 @@ import type {
   PublicUserProfile,
   User,
   UserDirectoryItem,
+  SavedCompanion,
   UserCreate,
   UserUpdate,
   UserPreferencesUpdate,
@@ -74,7 +75,7 @@ function invalidateCaches(...pathPrefixes: string[]): void {
 
 /** GET cache families touched by a mutation under each API resource. */
 const INVALIDATION_BY_RESOURCE: Record<string, string[]> = {
-  trips: ['/api/trips', '/api/immich/trips', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins'],
+  trips: ['/api/trips', '/api/immich/trips', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins', '/api/me/companions'],
   photos: ['/api/trips', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public'],
   projects: ['/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins'],
   places: ['/api/places', '/api/projects', '/api/stats', '/api/search', '/api/users/public'],
@@ -262,6 +263,8 @@ export const api = {
     }),
     uploadAvatar: (file: File) => uploadFile<User>('/api/me/avatar', file),
     deleteAccount: () => fetchJson<void>('/api/me/', { method: 'DELETE' }),
+    companions: () => fetchJson<SavedCompanion[]>('/api/me/companions'),
+    deleteCompanion: (id: number) => fetchJson<void>(`/api/me/companions/${id}`, { method: 'DELETE' }),
   },
 
   activities: {

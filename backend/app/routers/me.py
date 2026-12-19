@@ -6,8 +6,8 @@ from datetime import datetime, timezone
 from app.config import settings
 from app.database import get_db
 from app.auth import get_current_user, get_session_token, validate_csrf
-from app.models import User, UserRole, Session as UserSession
-from app.schemas import UserResponse, UserPasswordChange, UserPreferencesUpdate
+from app.models import User, UserRole, Session as UserSession, SavedCompanion
+from app.schemas import UserResponse, UserPasswordChange, UserPreferencesUpdate, SavedCompanionResponse
 from app.services import user_service, image_service, activity_service
 from app.models.enums import EntityAction, EntityType
 
@@ -118,3 +118,35 @@ async def upload_avatar(
     # The replaced avatar file is no longer referenced by anyone.
     image_service.unlink_upload(previous_avatar)
     return user
+
+
+@router.get("/companions", response_model=list[SavedCompanionResponse])
+def list_saved_companions(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Non-user companion names saved for the current user's autocomplete."""
+    return (
+        db.query(SavedCompanion)
+        .filter(SavedCompanion.user_id == user.id)
+        .order_by(SavedCompanion.normalized_name)
+        .all()
+    )
+
+
+@router.delete("/companions/{companion_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_saved_companion(
+    companion_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(validate_csrf),
+):
+    companion = (
+        db.query(SavedCompanion)
+        .filter(SavedCompanion.id == companion_id, SavedCompanion.user_id == user.id)
+        .first()
+    )
+    if not companion:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Companheiro não encontrado")
+    db.delete(companion)
+    db.commit()
+    return None

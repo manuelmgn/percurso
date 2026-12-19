@@ -1635,6 +1635,61 @@ def main():
     finally:
         db.close()
 
+    # Saved non-user companions: normalised on trip save, stored per user,
+    # suggested via /api/me/companions, isolated between users, deletable.
+    r_comp_trip = client1.post('/api/trips/', json={
+        'title': 'Companhia Teste',
+        'start_date': '2026-07-01',
+        'end_date': '2026-07-02',
+        'companions_text': '  Ana , Pedro, ana , , ',
+    })
+    check('create trip normalises companions_text',
+          r_comp_trip.status_code == 201 and r_comp_trip.json()['companions_text'] == 'Ana, Pedro',
+          r_comp_trip.text[:200])
+    comp_trip_id = r_comp_trip.json()['id']
+
+    r_my_comps = client1.get('/api/me/companions')
+    comp_names = [c['name'] for c in r_my_comps.json()] if r_my_comps.status_code == 200 else []
+    check('saved companions populated for acting user',
+          r_my_comps.status_code == 200 and 'Ana' in comp_names and 'Pedro' in comp_names,
+          str(comp_names))
+
+    # Per-user isolation: user2 does NOT receive user1's saved companions
+    r_u2_comps = client2.get('/api/me/companions')
+    u2_names = [c['name'] for c in r_u2_comps.json()] if r_u2_comps.status_code == 200 else []
+    check('saved companions isolated from other users',
+          r_u2_comps.status_code == 200 and 'Ana' not in u2_names and 'Pedro' not in u2_names,
+          str(u2_names))
+
+    # Updating trip adds new companions without duplicating existing ones
+    r_upd_comp = client1.patch(f'/api/trips/{comp_trip_id}', json={
+        'companions_text': 'ana, Marta',
+    })
+    check('update trip normalises companions_text',
+          r_upd_comp.status_code == 200 and r_upd_comp.json()['companions_text'] == 'ana, Marta',
+          r_upd_comp.text[:200])
+    r_my_comps2 = client1.get('/api/me/companions')
+    comps2 = r_my_comps2.json() if r_my_comps2.status_code == 200 else []
+    comp_names2 = [c['name'] for c in comps2]
+    check('update trip adds new companion without duplicating case-insensitively',
+          sum(1 for n in comp_names2 if n.lower() == 'ana') == 1 and 'Marta' in comp_names2,
+          str(comp_names2))
+
+    # Other user cannot delete user1's saved companion; owner can
+    ana_id = next((c['id'] for c in comps2 if c['name'].lower() == 'ana'), None)
+    check('other user cannot delete saved companion (404)',
+          ana_id is not None and client2.delete(f'/api/me/companions/{ana_id}').status_code == 404)
+    check('owner can delete saved companion (204)',
+          ana_id is not None and client1.delete(f'/api/me/companions/{ana_id}').status_code == 204)
+    check('deleted saved companion no longer listed',
+          all(c['id'] != ana_id for c in client1.get('/api/me/companions').json()))
+
+    # Clean up remaining saved companions & test trip for idempotency
+    for c in client1.get('/api/me/companions').json():
+        if c['name'] in ('Pedro', 'Marta'):
+            client1.delete(f"/api/me/companions/{c['id']}")
+    client1.delete(f'/api/trips/{comp_trip_id}')
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

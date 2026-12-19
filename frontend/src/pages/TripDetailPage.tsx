@@ -17,6 +17,7 @@ import { ImmichGallery } from '@/components/ImmichGallery'
 import { getTripStatus } from '@/utils/tripStatus'
 import { canEditEntity } from '@/utils/permissions'
 import { formatDate, formatPlaceType, formatShortDay, formatTripDateRange, formatTripTitle, placeTypeTitle, tripDayCount, visibilityLabelKey } from '@/utils/format'
+import { parseCompanionsText } from '@/utils/forms'
 import type { Trip, TripDeleteWarning } from '@/types'
 
 // Rotating accent colours for the itinerary timeline nodes.
@@ -279,7 +280,7 @@ export function TripDetailPage() {
           {trip.places.length > 0 && (
             <div ref={detailMapRef} className="relative h-[232px] overflow-hidden rounded-card shadow-card">
               {showDetailMap ? (
-                <MapView markers={tripMarkers} height="232px" connectMarkers />
+                <MapView markers={tripMarkers} height="232px" connectMarkers zoomable />
               ) : (
                 <div className="h-full w-full bg-fill" />
               )}
@@ -318,18 +319,33 @@ export function TripDetailPage() {
             <h2 className="flex items-center gap-2 font-display text-xl font-bold">
               <Users size={16} className="text-coral" aria-hidden="true" /> {t('trips.companions')}
             </h2>
-            {trip.participants.length === 0 && !trip.companions_text ? (
-              <p className="mt-3 text-sm text-muted">{t('trips.noCompanions')}</p>
-            ) : (
-              <div className="mt-3 space-y-1 text-sm text-ink">
-                {trip.participants.length > 0 && (
-                  <p>
-                    {t('trips.participants')}: {trip.participants.map((u) => u.username).join(', ')}
-                  </p>
-                )}
-                {trip.companions_text && <p>{trip.companions_text}</p>}
-              </div>
-            )}
+            {(() => {
+              const otherCompanions = parseCompanionsText(trip.companions_text)
+              if (trip.participants.length === 0 && otherCompanions.length === 0) {
+                return <p className="mt-3 text-sm text-muted">{t('trips.noCompanions')}</p>
+              }
+              return (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {trip.participants.map((u) => (
+                    <Link
+                      key={`user-${u.id}`}
+                      to={`/utilizadores/${u.username}`}
+                      className="inline-flex items-center rounded-full border border-primary/30 bg-primary-100 px-3 py-1 text-sm text-primary-800 transition-colors hover:bg-primary-100/80 dark:border-primary/40 dark:bg-primary-900/30 dark:text-primary-200 dark:hover:bg-primary-900/50"
+                    >
+                      @{u.username}
+                    </Link>
+                  ))}
+                  {otherCompanions.map((name) => (
+                    <span
+                      key={`other-${name.toLowerCase()}`}
+                      className="inline-flex items-center rounded-full border border-line bg-fill px-3 py-1 text-sm text-ink"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              )
+            })()}
           </section>
 
           <section className="card">
