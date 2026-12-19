@@ -170,6 +170,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
       onClick={onClose}
     >
       <button
+        type="button"
         onClick={onClose}
         aria-label={t('lightbox.close')}
         className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
@@ -179,6 +180,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
 
       <div className="flex flex-1 items-center justify-center gap-2 p-4" onClick={(e) => e.stopPropagation()}>
         <button
+          type="button"
           onClick={() => goTo(index - 1)}
           disabled={photos.length < 2}
           aria-label={t('lightbox.previous')}
@@ -208,13 +210,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
           />
           <figcaption className="mt-3 max-w-lg text-center">
             {editing ? (
-              <form
-                className="flex items-center gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  saveCaption()
-                }}
-              >
+              <div className="flex items-center gap-2">
                 <input
                   autoFocus
                   value={draft}
@@ -226,6 +222,10 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                     if (e.key === 'Escape') {
                       e.stopPropagation()
                       setEditing(false)
+                    } else if (e.key === 'Enter') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      saveCaption()
                     }
                   }}
                   placeholder={t('lightbox.captionPlaceholder')}
@@ -233,7 +233,8 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                   className="w-64 max-w-full rounded-pill bg-white/10 px-4 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-primary"
                 />
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={saveCaption}
                   disabled={isSaving}
                   aria-label={t('actions.save')}
                   className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white transition-opacity disabled:opacity-50"
@@ -249,12 +250,13 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
-              </form>
+              </div>
             ) : (
               <span className="inline-flex items-center gap-2 text-sm text-white/85">
                 {photo.caption ?? ''}
                 {canEdit?.(photo) && onSaveCaption && (
                   <button
+                    type="button"
                     onClick={startEditing}
                     aria-label={t('lightbox.editCaption')}
                     className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
@@ -281,6 +283,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
         </figure>
 
         <button
+          type="button"
           onClick={() => goTo(index + 1)}
           disabled={photos.length < 2}
           aria-label={t('lightbox.next')}
