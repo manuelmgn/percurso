@@ -290,62 +290,6 @@
     animation: route-dash 1.2s linear infinite;
   }
 
-  /* Compact, theme-aware Leaflet attribution and zoom controls. */
-  .leaflet-container .leaflet-control-attribution {
-    font-size: 9px;
-    line-height: 1.3;
-    padding: 1px 6px;
-    border-top-left-radius: 6px;
-    background: rgb(var(--color-surface) / 0.72);
-    color: rgb(var(--color-text-muted));
-    opacity: 0.7;
-    transition: opacity 0.15s ease;
-  }
-
-  .leaflet-container .leaflet-control-attribution:hover {
-    opacity: 1;
-  }
-
-  .leaflet-container .leaflet-control-attribution a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .leaflet-container .leaflet-control-attribution a:hover {
-    text-decoration: underline;
-  }
-
-  .leaflet-touch .leaflet-control-zoom,
-  .leaflet-control-zoom {
-    border: 1px solid rgb(var(--color-line)) !important;
-    border-radius: 12px !important;
-    overflow: hidden;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08) !important;
-  }
-
-  .leaflet-touch .leaflet-control-zoom a,
-  .leaflet-control-zoom a {
-    width: 28px !important;
-    height: 28px !important;
-    line-height: 26px !important;
-    border-radius: 0 !important;
-    font-size: 15px !important;
-    font-weight: 600;
-    background-color: rgb(var(--color-surface) / 0.92) !important;
-    color: rgb(var(--color-text)) !important;
-    border-bottom-color: rgb(var(--color-line)) !important;
-  }
-
-  .leaflet-touch .leaflet-control-zoom a:hover,
-  .leaflet-control-zoom a:hover {
-    background-color: rgb(var(--color-fill)) !important;
-  }
-
-  .leaflet-control-zoom a.leaflet-disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
   .notes-content {
     @apply space-y-3 leading-relaxed;
   }
@@ -434,4 +378,62 @@ input,
 select,
 textarea {
   touch-action: manipulation;
+}
+
+/* Compact, theme-aware Leaflet attribution and zoom controls.
+   Kept outside @layer so Tailwind never purges dynamically-created Leaflet classes,
+   with 3-class specificity on attribution to beat the lazily loaded leaflet.css. */
+.leaflet-container .leaflet-bottom .leaflet-control-attribution {
+  font-size: 9px;
+  line-height: 1.3;
+  padding: 1px 6px;
+  border-top-left-radius: 6px;
+  background: rgb(var(--color-surface) / 0.72);
+  color: rgb(var(--color-text-muted));
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.leaflet-container .leaflet-bottom .leaflet-control-attribution:hover {
+  opacity: 1;
+}
+
+.leaflet-container .leaflet-bottom .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.leaflet-container .leaflet-bottom .leaflet-control-attribution a:hover {
+  text-decoration: underline;
+}
+
+.leaflet-touch .leaflet-control-zoom,
+.leaflet-control-zoom {
+  border: 1px solid rgb(var(--color-line)) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08) !important;
+}
+
+.leaflet-touch .leaflet-control-zoom a,
+.leaflet-control-zoom a {
+  width: 28px !important;
+  height: 28px !important;
+  line-height: 26px !important;
+  border-radius: 0 !important;
+  font-size: 15px !important;
+  font-weight: 600;
+  background-color: rgb(var(--color-surface) / 0.92) !important;
+  color: rgb(var(--color-text)) !important;
+  border-bottom-color: rgb(var(--color-line)) !important;
+}
+
+.leaflet-touch .leaflet-control-zoom a:hover,
+.leaflet-control-zoom a:hover {
+  background-color: rgb(var(--color-fill)) !important;
+}
+
+.leaflet-control-zoom a.leaflet-disabled {
+  opacity: 0.45;
+  cursor: default;
 }
