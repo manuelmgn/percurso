@@ -13,9 +13,10 @@ interface TripPhotosProps {
   /** When true, renders bare (no card frame or heading) for embedding in forms. */
   embedded?: boolean
   onTripUpdate?: (trip: Trip) => void
+  onCountChange?: (count: number) => void
 }
 
-export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosProps) {
+export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange }: TripPhotosProps) {
   const { user } = useAuth()
   const { t } = useTranslation()
 
@@ -56,8 +57,12 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
     }
   }, [trip.id, t])
 
-  // Hidden when there is nothing to show and the user cannot add photos.
-  if (!canEditTrip && (photos === null || photos.length === 0)) return null
+  useEffect(() => {
+    if (photos !== null) onCountChange?.(photos.length)
+  }, [photos, onCountChange])
+
+  // Hidden in the trip view when empty; photos can be added from the Edit page.
+  if (!embedded && (photos === null || photos.length === 0)) return null
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -185,6 +190,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
               onChange={(e) => handleFiles(e.target.files)}
             />
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
               className="btn-outline inline-flex items-center gap-2"
@@ -211,6 +217,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
           {(photos ?? []).map((photo, index) => (
             <div key={photo.id} className="group relative">
               <button
+                type="button"
                 onClick={() => setLightboxIndex(index)}
                 className="block w-full overflow-hidden rounded-2xl shadow-card"
                 aria-label={photo.caption ?? t('trip.openPhoto')}
@@ -225,6 +232,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
               {coverPhotoId === photo.id &&
                 (canEditTrip ? (
                   <button
+                    type="button"
                     onClick={() => handleClearCover()}
                     aria-label={t('trip.clearCover')}
                     title={t('trip.coverPhoto')}
@@ -242,6 +250,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
                 ))}
               {canManage(photo) && (
                 <button
+                  type="button"
                   onClick={() => handleDelete(photo)}
                   disabled={deletingPhotoId !== null}
                   aria-label={t('trip.deletePhoto')}
@@ -252,6 +261,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
               )}
               {canEditTrip && coverPhotoId !== photo.id && (
                 <button
+                  type="button"
                   onClick={() => handleSetCover(photo)}
                   aria-label={t('trip.setAsCover')}
                   className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white opacity-0 shadow-pop transition-opacity hover:bg-primary group-hover:opacity-100 focus:opacity-100"
@@ -262,6 +272,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
               {canEditTrip && (photos ?? []).length > 1 && (
                 <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5 opacity-0 shadow-pop transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                   <button
+                    type="button"
                     onClick={() => handleMove(index, -1)}
                     disabled={index === 0 || isReordering}
                     aria-label={t('trip.movePhotoLeft')}
@@ -270,6 +281,7 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate }: TripPhotosP
                     <ChevronLeft size={14} aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleMove(index, 1)}
                     disabled={index === (photos ?? []).length - 1 || isReordering}
                     aria-label={t('trip.movePhotoRight')}

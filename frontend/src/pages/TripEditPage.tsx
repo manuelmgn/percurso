@@ -17,7 +17,7 @@ import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFiel
 import { TripCreateExtras } from '@/components/TripCreateExtras'
 import { formatTripDateRange } from '@/utils/format'
 import { toggleId, parseCompanionsText } from '@/utils/forms'
-import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, UserDirectoryItem, Visibility } from '@/types'
+import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, Trip, UserDirectoryItem, Visibility } from '@/types'
 
 type CompanionSuggestion =
   | { kind: 'user'; user: UserDirectoryItem }
@@ -52,7 +52,10 @@ export function TripEditPage() {
   const [externalLinks, setExternalLinks] = useState<string[]>([])
   const [linkDraft, setLinkDraft] = useState('')
   const [pendingPhotos, setPendingPhotos] = useState<File[]>([])
+  const [loadedTrip, setLoadedTrip] = useState<Trip | null>(null)
+  const [existingPhotosCount, setExistingPhotosCount] = useState(0)
   const [immichStatus, setImmichStatus] = useState<ImmichStatus | null>(null)
+  const [initialImmichAlbumId, setInitialImmichAlbumId] = useState<string | null>(null)
   const [selectedImmichAlbum, setSelectedImmichAlbum] = useState<ImmichAlbumSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -79,7 +82,7 @@ export function TripEditPage() {
           api.users.directory(),
           api.projects.list(),
           api.me.companions(),
-          isEdit ? Promise.resolve(null) : api.immich.status().catch(() => null),
+          api.immich.status().catch(() => null),
         ])
         if (cancelled) return
         setUsers(allUsers.filter((u) => u.id !== user?.id))
@@ -88,14 +91,40 @@ export function TripEditPage() {
         setImmichStatus(immich)
 
         if (isEdit) {
-          const trip = await api.trips.get(Number(id))
+          const tripId = Number(id)
+          const [trip, tripPhotos] = await Promise.all([
+            api.trips.get(tripId),
+            api.photos.list(tripId).catch(() => []),
+          ])
           if (cancelled) return
+          setLoadedTrip(trip)
+          setExistingPhotosCount(tripPhotos.length)
           setTitle(trip.title || '')
           setStartDate(trip.start_date)
           setEndDate(trip.end_date)
           setNotes(trip.notes || '')
           setOtherCompanions(parseCompanionsText(trip.companions_text))
           setCompanionInput('')
+          setExternalLinks(trip.external_links.map((l) => l.url))
+          setLinkDraft('')
+          setInitialImmichAlbumId(trip.immich_album_id)
+          if (trip.immich_album_id) {
+            const albumDetail = immich?.server_configured
+              ? await api.immich.tripAlbum(tripId).catch(() => null)
+              : null
+            if (cancelled) return
+            setSelectedImmichAlbum({
+              id: trip.immich_album_id,
+              name: albumDetail?.name ?? t('trip.immichTitle'),
+              asset_count: albumDetail?.asset_count ?? 0,
+              thumbnail_asset_id: albumDetail?.assets[0]?.id ?? null,
+              thumbnail_url: albumDetail?.assets[0]?.thumbnail_url ?? null,
+              start_date: null,
+              end_date: null,
+            })
+          } else {
+            setSelectedImmichAlbum(null)
+          }
           setVisibility(trip.visibility)
           setPlaces(
             trip.places.map((p) => ({
@@ -208,10 +237,10 @@ export function TripEditPage() {
       setError(t('tripEdit.endBeforeStart'))
       return
     }
-    // Include a typed-but-unsubmitted link in create mode so clicking Save
-    // directly never silently drops it.
+    // Include a typed-but-unsubmitted link so clicking Save directly never
+    // silently drops it.
     let finalLinks = externalLinks
-    if (!isEdit && linkDraft.trim()) {
+    if (linkDraft.trim()) {
       const url = linkDraft.trim()
       let parsed: URL | null = null
       try {
@@ -280,12 +309,18 @@ export function TripEditPage() {
       project_ids: projectIds,
       participant_ids: finalParticipantIds,
       visible_user_ids: visibility === 'specific' ? visibleUserIds : [],
-      ...(!isEdit && finalLinks.length > 0
+      ...(isEdit || finalLinks.length > 0
         ? { external_links: finalLinks.map((url) => ({ url })) }
         : {}),
-      ...(!isEdit && selectedImmichAlbum
-        ? { immich_album_id: selectedImmichAlbum.id }
-        : {}),
+      ...(isEdit
+        ? selectedImmichAlbum && selectedImmichAlbum.id !== initialImmichAlbumId
+          ? { immich_album_id: selectedImmichAlbum.id }
+          : !selectedImmichAlbum && initialImmichAlbumId
+            ? { clear_immich_album: true }
+            : {}
+        : selectedImmichAlbum
+          ? { immich_album_id: selectedImmichAlbum.id }
+          : {}),
     }
 
     try {
@@ -547,19 +582,21 @@ export function TripEditPage() {
             <p className="mt-1 text-xs text-muted">{t('tripEdit.companionsHint')}</p>
           </div>
 
-          {!isEdit && (
-            <TripCreateExtras
-              links={externalLinks}
-              onLinksChange={setExternalLinks}
-              linkDraft={linkDraft}
-              onLinkDraftChange={setLinkDraft}
-              photos={pendingPhotos}
-              onPhotosChange={setPendingPhotos}
-              immichStatus={immichStatus}
-              immichAlbum={selectedImmichAlbum}
-              onImmichAlbumChange={setSelectedImmichAlbum}
-            />
-          )}
+          <TripCreateExtras
+            trip={isEdit ? loadedTrip : null}
+            onTripUpdate={isEdit ? setLoadedTrip : undefined}
+            existingPhotosCount={existingPhotosCount}
+            onExistingPhotosCountChange={setExistingPhotosCount}
+            links={externalLinks}
+            onLinksChange={setExternalLinks}
+            linkDraft={linkDraft}
+            onLinkDraftChange={setLinkDraft}
+            photos={pendingPhotos}
+            onPhotosChange={setPendingPhotos}
+            immichStatus={immichStatus}
+            immichAlbum={selectedImmichAlbum}
+            onImmichAlbumChange={setSelectedImmichAlbum}
+          />
 
           <VisibilitySelect prefix="tripEdit" value={visibility} onChange={setVisibility} />
 

@@ -34,8 +34,8 @@ export function TripLinks({ trip }: TripLinksProps) {
 
   const canEditTrip = canEditEntity(user, trip)
 
-  // Hidden when there is nothing to show and the user cannot add links.
-  if (!canEditTrip && links.length === 0) return null
+  // Hidden in the trip view when empty; links can be added from the Edit page.
+  if (links.length === 0) return null
 
   const save = async (next: { url: string }[]) => {
     setError('')

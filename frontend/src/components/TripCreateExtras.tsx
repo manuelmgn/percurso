@@ -5,7 +5,8 @@ import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/i18n'
 import { formatDate } from '@/utils/format'
 import { ImmichAlbumPickerModal } from '@/components/ImmichGallery'
-import type { ImmichAlbumSummary, ImmichStatus } from '@/types'
+import { TripPhotos } from '@/components/TripPhotos'
+import type { ImmichAlbumSummary, ImmichStatus, Trip } from '@/types'
 
 const MAX_LINKS = 3
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024
@@ -20,6 +21,11 @@ function linkDedupKey(raw: string): string {
 }
 
 interface TripCreateExtrasProps {
+  /** Existing trip in edit mode (enables live TripPhotos management). */
+  trip?: Trip | null
+  onTripUpdate?: (trip: Trip) => void
+  existingPhotosCount?: number
+  onExistingPhotosCountChange?: (count: number) => void
   links: string[]
   onLinksChange: (links: string[]) => void
   linkDraft: string
@@ -32,10 +38,14 @@ interface TripCreateExtrasProps {
 }
 
 /**
- * Compact toggleable buttons on the trip creation form that reveal inline
+ * Compact toggleable buttons on the trip create/edit form that reveal inline
  * pickers for external links, local photos, and an Immich album.
  */
 export function TripCreateExtras({
+  trip,
+  onTripUpdate,
+  existingPhotosCount = 0,
+  onExistingPhotosCountChange,
   links,
   onLinksChange,
   linkDraft,
@@ -113,6 +123,8 @@ export function TripCreateExtras({
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
+  const photoCount = trip ? existingPhotosCount : photos.length
+
   const pillClass = (active: boolean) =>
     `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
       active
@@ -144,18 +156,18 @@ export function TripCreateExtras({
             type="button"
             aria-expanded={showPhotos}
             onClick={() => setShowPhotos((v) => !v)}
-            className={pillClass(showPhotos || photos.length > 0)}
+            className={pillClass(showPhotos || photoCount > 0)}
           >
             <ImageIcon size={13} aria-hidden="true" />
             {t('tripEdit.addPhotosBtn')}
-            {photos.length > 0 && (
+            {photoCount > 0 && (
               <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[11px] font-semibold leading-none">
-                {photos.length}
+                {photoCount}
               </span>
             )}
           </button>
 
-          {immichStatus?.server_configured && (
+          {(immichStatus?.server_configured || immichAlbum !== null) && (
             <button
               type="button"
               aria-expanded={showImmich}
@@ -236,58 +248,69 @@ export function TripCreateExtras({
 
       {showPhotos && (
         <div className="rounded-2xl border border-line bg-bg/50 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-              <ImageIcon size={14} className="text-primary" aria-hidden="true" />
-              {t('trip.photosTitle')}
-            </span>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="btn-outline inline-flex items-center gap-1.5 text-xs"
-            >
-              <Upload size={13} aria-hidden="true" />
-              {t('tripEdit.selectPhotos')}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="hidden"
-              onChange={(e) => handleSelectPhotos(e.target.files)}
+          {trip ? (
+            <TripPhotos
+              trip={trip}
+              embedded
+              onTripUpdate={onTripUpdate}
+              onCountChange={onExistingPhotosCountChange}
             />
-          </div>
-
-          {photoError && <p className="text-xs text-red-700 dark:text-red-300">{photoError}</p>}
-
-          {photoPreviews.length > 0 ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {photoPreviews.map(({ file, url }, index) => (
-                <div key={`${file.name}-${file.size}-${index}`} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-fill">
-                  <img
-                    src={url}
-                    alt={file.name}
-                    className="h-full w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onPhotosChange(photos.filter((_, i) => i !== index))}
-                    aria-label={t('tripEdit.removePhoto', { name: file.name })}
-                    className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white transition-colors hover:bg-red-600"
-                  >
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-            </div>
           ) : (
-            <p className="text-xs text-muted">{t('tripEdit.photosHint')}</p>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                  <ImageIcon size={14} className="text-primary" aria-hidden="true" />
+                  {t('trip.photosTitle')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="btn-outline inline-flex items-center gap-1.5 text-xs"
+                >
+                  <Upload size={13} aria-hidden="true" />
+                  {t('tripEdit.selectPhotos')}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => handleSelectPhotos(e.target.files)}
+                />
+              </div>
+
+              {photoError && <p className="text-xs text-red-700 dark:text-red-300">{photoError}</p>}
+
+              {photoPreviews.length > 0 ? (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                  {photoPreviews.map(({ file, url }, index) => (
+                    <div key={`${file.name}-${file.size}-${index}`} className="group relative aspect-square overflow-hidden rounded-xl border border-line bg-fill">
+                      <img
+                        src={url}
+                        alt={file.name}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onPhotosChange(photos.filter((_, i) => i !== index))}
+                        aria-label={t('tripEdit.removePhoto', { name: file.name })}
+                        className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/70 text-white transition-colors hover:bg-red-600"
+                      >
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">{t('tripEdit.photosHint')}</p>
+              )}
+            </>
           )}
         </div>
       )}
 
-      {showImmich && immichStatus?.server_configured && (
+      {showImmich && (immichStatus?.server_configured || immichAlbum !== null) && (
         <div className="rounded-2xl border border-line bg-bg/50 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
@@ -296,14 +319,7 @@ export function TripCreateExtras({
             </span>
           </div>
 
-          {!immichStatus.enabled ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-              <p>{t('trip.immichNeedsKey')}</p>
-              <Link to="/definicoes" className="font-medium text-primary hover:underline">
-                {t('trip.immichConfigureLink')}
-              </Link>
-            </div>
-          ) : immichAlbum ? (
+          {immichAlbum ? (
             <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5">
               {immichAlbum.thumbnail_url ? (
                 <img
@@ -318,21 +334,25 @@ export function TripCreateExtras({
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink">{immichAlbum.name}</p>
-                <p className="text-xs text-muted">
-                  {t(immichAlbum.asset_count === 1 ? 'trip.immichCount.one' : 'trip.immichCount.other', {
-                    count: immichAlbum.asset_count,
-                  })}
-                  {immichAlbum.start_date ? ` · ${formatDate(immichAlbum.start_date, user)}` : ''}
-                </p>
+                {immichAlbum.asset_count > 0 && (
+                  <p className="text-xs text-muted">
+                    {t(immichAlbum.asset_count === 1 ? 'trip.immichCount.one' : 'trip.immichCount.other', {
+                      count: immichAlbum.asset_count,
+                    })}
+                    {immichAlbum.start_date ? ` · ${formatDate(immichAlbum.start_date, user)}` : ''}
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setIsPickerOpen(true)}
-                  className="btn-outline px-2.5 py-1 text-xs"
-                >
-                  {t('trip.immichChange')}
-                </button>
+                {immichStatus?.enabled && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPickerOpen(true)}
+                    className="btn-outline px-2.5 py-1 text-xs"
+                  >
+                    {t('trip.immichChange')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => onImmichAlbumChange(null)}
@@ -342,6 +362,13 @@ export function TripCreateExtras({
                   <X size={14} aria-hidden="true" />
                 </button>
               </div>
+            </div>
+          ) : !immichStatus?.enabled ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+              <p>{t('trip.immichNeedsKey')}</p>
+              <Link to="/ajustes" className="font-medium text-primary hover:underline">
+                {t('trip.immichConfigureLink')}
+              </Link>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2">

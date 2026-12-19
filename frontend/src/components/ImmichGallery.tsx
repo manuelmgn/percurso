@@ -261,7 +261,8 @@ export function ImmichGallery({ trip, onTripUpdate }: ImmichGalleryProps) {
   }, [trip.id, status?.server_configured, effectiveAlbumId, t])
 
   if (!status) return null
-  if (!effectiveAlbumId && (!status.server_configured || !canEditTrip)) return null
+  // Hidden in the trip view when no album is linked; linking lives in Edit.
+  if (!effectiveAlbumId) return null
 
   const handleSelectAlbum = async (chosen: ImmichAlbumSummary) => {
     const updated = await api.trips.update(trip.id, { immich_album_id: chosen.id })
