@@ -134,7 +134,7 @@ export function TripEditPage() {
         !participantIds.includes(u.id) &&
         (!companionQuery || u.username.toLowerCase().includes(companionQuery))
     )
-    .slice(0, 6)
+    .slice(0, isUserOnlyQuery ? 8 : 5)
     .map((u) => ({ kind: 'user', user: u }))
 
   const savedSuggestions: CompanionSuggestion[] = isUserOnlyQuery
@@ -145,10 +145,10 @@ export function TripEditPage() {
             !selectedOtherKeys.has(c.name.toLowerCase()) &&
             (!companionQuery || c.name.toLowerCase().includes(companionQuery))
         )
-        .slice(0, 6)
+        .slice(0, 5)
         .map((c) => ({ kind: 'saved', name: c.name }))
 
-  const suggestions: CompanionSuggestion[] = [...userSuggestions, ...savedSuggestions].slice(0, 8)
+  const suggestions: CompanionSuggestion[] = [...userSuggestions, ...savedSuggestions]
   const cleanNewName = !isUserOnlyQuery ? rawCompanionTrimmed.replace(/,/g, '').trim().slice(0, 100) : ''
   if (
     cleanNewName &&
@@ -341,7 +341,7 @@ export function TripEditPage() {
             <label className="mb-1 block text-sm font-medium" htmlFor="companions">{t('tripEdit.companionsLabel')}</label>
             <div className="relative">
               <div
-                className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-pill border border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:focus-within:ring-offset-bg"
+                className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:focus-within:ring-offset-bg"
                 onBlur={(e) => {
                   // Close the dropdown unless focus moved to one of its
                   // options (option mousedown keeps focus inside).
@@ -425,6 +425,9 @@ export function TripEditPage() {
                         setCompanionInput('')
                         setCompanionHighlight(0)
                         setCompanionsOpen(false)
+                      } else if (rawCompanionTrimmed) {
+                        // Do not submit the form while typing an unfinished @mention.
+                        e.preventDefault()
                       }
                     } else if (e.key === 'Escape') {
                       setCompanionsOpen(false)
