@@ -1231,6 +1231,32 @@ def main():
                   adv2.patch(f'/api/trips/{u2_tid}', json={'immich_album_id': 'alb-1'}).status_code == 404)
             adv2.delete(f'/api/trips/{u2_tid}')
 
+            # Creating a trip with immich_album_id links the album and auto-sets cover atomically.
+            r_create_imm = adv.post('/api/trips/', json={
+                'title': 'Immich On Create',
+                'start_date': '2026-08-01',
+                'end_date': '2026-08-02',
+                'immich_album_id': 'alb-1',
+                'external_links': [{'url': 'https://example.com/album'}],
+            })
+            c_imm_body = r_create_imm.json() if r_create_imm.status_code == 201 else {}
+            check('create trip with immich_album_id links album and sets cover',
+                  r_create_imm.status_code == 201
+                  and c_imm_body.get('immich_album_id') == 'alb-1'
+                  and c_imm_body.get('cover_immich_asset_id') == 'img-1'
+                  and (c_imm_body.get('cover_photo_url') or '').endswith('/assets/img-1/thumbnail?size=preview')
+                  and len(c_imm_body.get('external_links') or []) == 1,
+                  r_create_imm.text[:200])
+            if r_create_imm.status_code == 201:
+                adv.delete(f"/api/trips/{c_imm_body['id']}")
+            check('user2 cannot create trip with user1 immich album (404)',
+                  adv2.post('/api/trips/', json={
+                      'title': 'Stolen Immich',
+                      'start_date': '2026-08-01',
+                      'end_date': '2026-08-02',
+                      'immich_album_id': 'alb-1',
+                  }).status_code == 404)
+
             # Fallback from external_links preserves the pasted album URL.
             adv.patch(f'/api/trips/{tid}', json={'external_links': [{'url': 'https://fotos.immich.example/albums/alb-1'}]})
             r_alb = adv.get(f'/api/immich/trips/{tid}/album')

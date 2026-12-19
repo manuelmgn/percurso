@@ -330,6 +330,7 @@ export interface TripCreate {
   project_ids?: number[]
   participant_ids?: number[]
   visible_user_ids?: number[]
+  immich_album_id?: string
 }
 
 export interface TripUpdate {

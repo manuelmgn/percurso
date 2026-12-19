@@ -26,12 +26,19 @@ def list_trips(
 
 
 @router.post("/", response_model=TripResponse, status_code=status.HTTP_201_CREATED)
-def create_trip(
+async def create_trip(
     payload: TripCreate,
     db: Session = Depends(get_db),
     user: User = Depends(validate_csrf),
 ):
-    trip = trip_service.create_trip(db, user, payload)
+    auto_immich_cover: Optional[str] = None
+    if payload.immich_album_id is not None:
+        caller_key = immich_service.decrypt_api_key(user.immich_api_key)
+        auto_immich_cover = await immich_service.verify_album_and_get_thumbnail(
+            caller_key, payload.immich_album_id
+        )
+
+    trip = trip_service.create_trip(db, user, payload, auto_immich_cover=auto_immich_cover)
     activity_service.log_activity(db, user, EntityAction.CREATED, EntityType.TRIP, trip.id, trip_display_name(trip))
     return _trip_to_response(db, user, trip)
 

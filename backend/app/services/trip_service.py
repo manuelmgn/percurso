@@ -112,7 +112,12 @@ def _save_user_companions(db: Session, user_id: int, names: list[str]) -> None:
             db.add(SavedCompanion(user_id=user_id, name=name, normalized_name=norm))
 
 
-def create_trip(db: Session, user: User, data: TripCreate) -> Trip:
+def create_trip(
+    db: Session,
+    user: User,
+    data: TripCreate,
+    auto_immich_cover: Optional[str] = None,
+) -> Trip:
     end_date = data.end_date or data.start_date
     companions_text, companion_names = _normalise_companions_text(data.companions_text)
 
@@ -125,6 +130,9 @@ def create_trip(db: Session, user: User, data: TripCreate) -> Trip:
         creator_id=user.id,
         companions_text=companions_text,
         external_links=_normalise_external_links(data.external_links) or None,
+        immich_album_id=data.immich_album_id,
+        immich_owner_id=user.id if data.immich_album_id is not None else None,
+        cover_immich_asset_id=auto_immich_cover if data.immich_album_id is not None else None,
     )
     db.add(trip)
     db.flush()

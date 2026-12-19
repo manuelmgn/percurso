@@ -14,9 +14,10 @@ import { DateInput } from '@/components/ui/DateInput'
 import { PageShell } from '@/components/PageShell'
 import { PillChecklist } from '@/components/ui/PillChecklist'
 import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFields'
+import { TripCreateExtras } from '@/components/TripCreateExtras'
 import { formatTripDateRange } from '@/utils/format'
 import { toggleId, parseCompanionsText } from '@/utils/forms'
-import type { ProjectListItem, SavedCompanion, UserDirectoryItem, Visibility } from '@/types'
+import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, UserDirectoryItem, Visibility } from '@/types'
 
 type CompanionSuggestion =
   | { kind: 'user'; user: UserDirectoryItem }
@@ -48,6 +49,11 @@ export function TripEditPage() {
   const [companionsOpen, setCompanionsOpen] = useState(false)
   const [projects, setProjects] = useState<ProjectListItem[]>([])
   const [projectIds, setProjectIds] = useState<number[]>(presetProjectId ? [presetProjectId] : [])
+  const [externalLinks, setExternalLinks] = useState<string[]>([])
+  const [linkDraft, setLinkDraft] = useState('')
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([])
+  const [immichStatus, setImmichStatus] = useState<ImmichStatus | null>(null)
+  const [selectedImmichAlbum, setSelectedImmichAlbum] = useState<ImmichAlbumSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -56,6 +62,8 @@ export function TripEditPage() {
     {
       title, startDate, endDate, notes, otherCompanions, companionInput, visibility,
       places, participantIds, visibleUserIds, projectIds,
+      externalLinks, linkDraft, pendingPhotoCount: pendingPhotos.length,
+      immichAlbumId: selectedImmichAlbum?.id ?? null,
     },
     isLoading,
     isSubmitting,
@@ -67,15 +75,17 @@ export function TripEditPage() {
     let cancelled = false
     const load = async () => {
       try {
-        const [allUsers, projectList, myCompanions] = await Promise.all([
+        const [allUsers, projectList, myCompanions, immich] = await Promise.all([
           api.users.directory(),
           api.projects.list(),
           api.me.companions(),
+          isEdit ? Promise.resolve(null) : api.immich.status().catch(() => null),
         ])
         if (cancelled) return
         setUsers(allUsers.filter((u) => u.id !== user?.id))
         setProjects(projectList)
         setSavedCompanions(myCompanions)
+        setImmichStatus(immich)
 
         if (isEdit) {
           const trip = await api.trips.get(Number(id))
@@ -198,6 +208,32 @@ export function TripEditPage() {
       setError(t('tripEdit.endBeforeStart'))
       return
     }
+    // Include a typed-but-unsubmitted link in create mode so clicking Save
+    // directly never silently drops it.
+    let finalLinks = externalLinks
+    if (!isEdit && linkDraft.trim()) {
+      const url = linkDraft.trim()
+      let valid = false
+      try {
+        const parsed = new URL(url)
+        valid = parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      } catch {
+        valid = false
+      }
+      if (!valid) {
+        setError(t('trip.linkErrorInvalid'))
+        return
+      }
+      if (externalLinks.length >= 3) {
+        setError(t('trip.linkErrorMax'))
+        return
+      }
+      const key = url.replace(/\/+$/, '').toLowerCase()
+      if (!externalLinks.some((l) => l.replace(/\/+$/, '').toLowerCase() === key)) {
+        finalLinks = [...externalLinks, url]
+      }
+    }
+
     setIsSubmitting(true)
 
     // Merge any unconfirmed text left in the companion input so typing a name
@@ -234,12 +270,30 @@ export function TripEditPage() {
       project_ids: projectIds,
       participant_ids: finalParticipantIds,
       visible_user_ids: visibility === 'specific' ? visibleUserIds : [],
+      ...(!isEdit && finalLinks.length > 0
+        ? { external_links: finalLinks.map((url) => ({ url })) }
+        : {}),
+      ...(!isEdit && selectedImmichAlbum
+        ? { immich_album_id: selectedImmichAlbum.id }
+        : {}),
     }
 
     try {
       const trip = isEdit
         ? await api.trips.update(Number(id), data)
         : await api.trips.create(data)
+      if (!isEdit && pendingPhotos.length > 0) {
+        try {
+          await api.photos.upload(trip.id, pendingPhotos)
+        } catch {
+          // Trip already exists: navigate to it with a warning instead of
+          // leaving the user on the create form where retrying would duplicate it.
+          navigate(`/viagens/${trip.id}`, {
+            state: { warning: t('tripEdit.photosPartialError') },
+          })
+          return
+        }
+      }
       navigate(`/viagens/${trip.id}`)
     } catch (err) {
       setError(getErrorMessage(err, t('trips.saveError')))
@@ -482,6 +536,20 @@ export function TripEditPage() {
             </div>
             <p className="mt-1 text-xs text-muted">{t('tripEdit.companionsHint')}</p>
           </div>
+
+          {!isEdit && (
+            <TripCreateExtras
+              links={externalLinks}
+              onLinksChange={setExternalLinks}
+              linkDraft={linkDraft}
+              onLinkDraftChange={setLinkDraft}
+              photos={pendingPhotos}
+              onPhotosChange={setPendingPhotos}
+              immichStatus={immichStatus}
+              immichAlbum={selectedImmichAlbum}
+              onImmichAlbumChange={setSelectedImmichAlbum}
+            />
+          )}
 
           <VisibilitySelect prefix="tripEdit" value={visibility} onChange={setVisibility} />
 

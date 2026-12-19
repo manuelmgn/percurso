@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, FolderOpen, MapPin, StickyNote, Users } from 'lucide-react'
 import { api } from '@/api'
 import { useApiResource, getErrorMessage } from '@/hooks/useApiResource'
@@ -25,6 +25,7 @@ const DAY_COLORS = ['#C1075D', '#E06F56', '#6B21A8', '#FFD64E']
 
 export function TripDetailPage() {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
   const navigate = useNavigate()
   const { user } = useAuth()
   const { t } = useTranslation()
@@ -37,8 +38,10 @@ export function TripDetailPage() {
     [id],
   )
   const [deleteWarning, setDeleteWarning] = useState<TripDeleteWarning | null>(null)
-  // Errors from mutations (delete flow); load errors live in `error`.
-  const [actionError, setActionError] = useState('')
+  // Errors from mutations (delete flow) or partial post-create uploads.
+  const [actionError, setActionError] = useState(
+    () => (location.state as { warning?: string } | null)?.warning ?? '',
+  )
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const detailMapRef = useRef<HTMLDivElement | null>(null)

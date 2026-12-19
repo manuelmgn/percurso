@@ -308,6 +308,8 @@ class TripCreate(TripBase):
     project_ids: list[int] = Field(default_factory=list)
     participant_ids: list[int] = Field(default_factory=list)
     visible_user_ids: list[int] = Field(default_factory=list)
+    # Optional Immich album UUID linked at creation time.
+    immich_album_id: Optional[str] = Field(None, max_length=64, pattern=r"^[a-zA-Z0-9-]+$")
 
     @model_validator(mode="after")
     def check_date_range(self):

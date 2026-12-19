@@ -29,7 +29,7 @@ function extractImmichAlbumFromLinks(trip: Trip): { id: string; url: string } | 
   return null
 }
 
-function ImmichAlbumPickerModal({
+export function ImmichAlbumPickerModal({
   currentAlbumId,
   onSelect,
   onClose,
