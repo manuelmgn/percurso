@@ -36,6 +36,7 @@ export function TripEditPage() {
   const [title, setTitle] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+  const [endDateEdited, setEndDateEdited] = useState(false)
   const [notes, setNotes] = useState('')
   const [otherCompanions, setOtherCompanions] = useState<string[]>([])
   const [companionInput, setCompanionInput] = useState('')
@@ -102,6 +103,7 @@ export function TripEditPage() {
           setTitle(trip.title || '')
           setStartDate(trip.start_date)
           setEndDate(trip.end_date)
+          setEndDateEdited(trip.end_date !== trip.start_date)
           setNotes(trip.notes || '')
           setOtherCompanions(parseCompanionsText(trip.companions_text))
           setCompanionInput('')
@@ -346,6 +348,18 @@ export function TripEditPage() {
     }
   }
 
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart)
+    if (nextStart && (!endDate || !endDateEdited || endDate < nextStart)) {
+      setEndDate(nextStart)
+    }
+  }
+
+  const handleEndDateChange = (nextEnd: string) => {
+    setEndDate(nextEnd)
+    setEndDateEdited(Boolean(nextEnd) && nextEnd !== startDate)
+  }
+
   const handleCancel = () => {
     navigate(isEdit ? `/viagens/${id}` : '/viagens')
   }
@@ -390,14 +404,14 @@ export function TripEditPage() {
           <div className="grid min-w-0 gap-4 md:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium" htmlFor="start_date">{t('tripEdit.startDateLabel')}</label>
-              <DateInput id="start_date" required value={startDate} onChange={setStartDate} />
+              <DateInput id="start_date" required value={startDate} onChange={handleStartDateChange} />
             </div>
             <div>
               <div className="mb-1 flex items-center gap-2">
                 <label className="block text-sm font-medium" htmlFor="end_date">{t('tripEdit.endDateLabel')}</label>
                 <InfoTooltip text={t('tripEdit.endDateHint')} />
               </div>
-              <DateInput id="end_date" value={endDate} min={startDate || undefined} onChange={setEndDate} />
+              <DateInput id="end_date" value={endDate} min={startDate || undefined} onChange={handleEndDateChange} />
             </div>
           </div>
 
