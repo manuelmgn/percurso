@@ -210,7 +210,7 @@ export function DashboardPage() {
       <section className="grid gap-6 lg:grid-cols-12">
         {hasMap && (
           <>
-            <div className="relative isolate h-[260px] overflow-hidden rounded-card shadow-card md:h-[390px] lg:col-span-8 dark:border dark:border-line dark:shadow-none">
+            <div className="relative isolate h-[260px] overflow-hidden rounded-card shadow-card md:h-[390px] lg:col-span-8 lg:h-full lg:min-h-[390px] dark:border dark:border-line dark:shadow-none">
               <MapView
                 height="100%"
                 markers={visitedMarkers}
@@ -261,7 +261,7 @@ export function DashboardPage() {
           </>
         )}
 
-        <aside className={`flex flex-col gap-5 self-start ${hasMap ? 'lg:col-span-4' : 'lg:col-span-12'}`}>
+        <aside className={`flex flex-col gap-5 ${hasMap ? 'lg:col-span-4' : 'lg:col-span-12'}`}>
           <div className="card flex flex-1 flex-col">
             <h2 className="font-display text-[22px] font-bold">{t('stats.yearInNumbers')}</h2>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
@@ -273,10 +273,10 @@ export function DashboardPage() {
               <Stat value={stats?.summary.completed_projects ?? completedProjectsCount} label={t('stats.completedProjects')} className="text-coral" />
             </div>
             {user?.yearly_trip_goal != null && (
-              <>
-                <hr className="my-5 border-line" />
+              <div className="mt-auto pt-5">
+                <hr className="mb-5 border-line" />
                 <ProgressGoal current={tripsThisYear} total={user.yearly_trip_goal} />
-              </>
+              </div>
             )}
           </div>
         </aside>
