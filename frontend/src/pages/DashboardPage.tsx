@@ -36,11 +36,30 @@ function withPinsFirst<T extends { id: number; updated_at: string }>(
   })
 }
 
-function Stat({ value, label, className }: { value: number; label: string; className: string }) {
+function Stat({
+  value,
+  label,
+  shortLabel,
+  className,
+}: {
+  value: number
+  label: string
+  shortLabel?: string
+  className: string
+}) {
   return (
     <div className="rounded-2xl bg-bg/80 p-3 dark:bg-fill/40">
       <p className={`font-display text-2xl font-bold tabular-nums sm:text-3xl ${className}`}>{value}</p>
-      <p className="mt-1 text-[13px] text-muted">{label}</p>
+      <p className="mt-1 text-[13px] text-muted" title={shortLabel ? label : undefined}>
+        {shortLabel ? (
+          <>
+            <span className="stats-label-full">{label}</span>
+            <span className="stats-label-short" aria-hidden="true">{shortLabel}</span>
+          </>
+        ) : (
+          label
+        )}
+      </p>
     </div>
   )
 }
@@ -262,13 +281,16 @@ export function DashboardPage() {
         )}
 
         <aside className={`flex flex-col gap-5 ${hasMap ? 'lg:col-span-4' : 'lg:col-span-12'}`}>
-          <div className="card flex flex-1 flex-col">
-            <h2 className="font-display text-[22px] font-bold">{t('stats.yearInNumbers')}</h2>
+          <div className="card stats-panel flex flex-1 flex-col">
+            <h2 className="font-display text-[22px] font-bold" title={t('stats.yearInNumbers')}>
+              <span className="stats-label-full">{t('stats.yearInNumbers')}</span>
+              <span className="stats-label-short" aria-hidden="true">{t('stats.yearInNumbersShort')}</span>
+            </h2>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
               <Stat value={stats?.summary.trip_count ?? trips.length} label={t('stats.trips')} className="text-primary" />
-              <Stat value={stats?.summary.place_count ?? visitedPlaces.length} label={t('stats.places')} className="text-coral" />
+              <Stat value={stats?.summary.place_count ?? visitedPlaces.length} label={t('stats.places')} shortLabel={t('stats.placesShort')} className="text-coral" />
               <Stat value={regionCount} label={t('stats.regions')} className="text-ink" />
-              <Stat value={stats?.summary.companion_count ?? 0} label={t('stats.companions')} className="text-plum dark:text-plum-tint" />
+              <Stat value={stats?.summary.companion_count ?? 0} label={t('stats.companions')} shortLabel={t('stats.companionsShort')} className="text-plum dark:text-plum-tint" />
               <Stat value={stats?.summary.active_projects ?? activeProjects} label={t('stats.activeProjects')} className="text-plum dark:text-plum-tint" />
               <Stat value={stats?.summary.completed_projects ?? completedProjectsCount} label={t('stats.completedProjects')} className="text-coral" />
             </div>

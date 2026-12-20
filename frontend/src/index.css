@@ -284,6 +284,23 @@
     @apply pointer-events-none absolute bottom-full z-50 mb-2 w-max max-w-[min(240px,calc(100vw-2rem))] rounded-xl border border-white/15 bg-ink/65 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-surface shadow-card backdrop-blur-md transition-opacity duration-150;
   }
 
+  /* Responsive full/short label pair inside a container-queried card
+     (used by "O teu ano em números" on the dashboard). */
+  .stats-panel {
+    container-type: inline-size;
+  }
+  .stats-label-short {
+    display: none;
+  }
+  @container (max-width: 300px) {
+    .stats-label-full {
+      display: none;
+    }
+    .stats-label-short {
+      display: inline;
+    }
+  }
+
   /* Sidebar navigation item */
   .nav-item {
     @apply flex items-center gap-3 rounded-pill px-4 py-3 text-[15px] text-muted transition-colors hover:text-ink;
