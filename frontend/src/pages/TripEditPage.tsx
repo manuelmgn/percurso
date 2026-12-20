@@ -416,7 +416,10 @@ export function TripEditPage() {
           </div>
 
           <div className="border-t border-line pt-4">
-            <label className="mb-1 block text-sm font-medium">{t('tripEdit.placesLabel')}</label>
+            <div className="mb-1 flex items-center gap-2">
+              <label className="block text-sm font-medium">{t('tripEdit.placesLabel')}</label>
+              <InfoTooltip text={t('tripStops.hint')} />
+            </div>
             <TripStopsEditor stops={places} onChange={setPlaces} startDate={startDate} endDate={endDate} />
           </div>
 
@@ -451,7 +454,10 @@ export function TripEditPage() {
           </div>
 
           <div className="border-t border-line pt-4">
-            <label className="mb-1 block text-sm font-medium" htmlFor="companions">{t('tripEdit.companionsLabel')}</label>
+            <div className="mb-1 flex items-center gap-2">
+              <label className="block text-sm font-medium" htmlFor="companions">{t('tripEdit.companionsLabel')}</label>
+              <InfoTooltip text={t('tripEdit.companionsHint')} />
+            </div>
             <div className="relative">
               <div
                 className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-surface px-3 py-1.5 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:focus-within:ring-offset-bg"
@@ -593,7 +599,6 @@ export function TripEditPage() {
                 </ul>
               )}
             </div>
-            <p className="mt-1 text-xs text-muted">{t('tripEdit.companionsHint')}</p>
           </div>
 
           <div className="border-t border-line pt-4">

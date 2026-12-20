@@ -80,20 +80,24 @@ export function TripStopsEditor({ stops, onChange, startDate, endDate }: TripSto
         <p className="text-sm text-muted">{t('tripStops.empty')}</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted">
-              {!startDate ? t('tripStops.needDates') : multiDay ? t('tripStops.hint') : null}
-            </p>
-            {hasAnyDates && stops.length > 1 && (
-              <button
-                type="button"
-                onClick={sortByDate}
-                className="inline-flex items-center gap-1.5 rounded-pill border border-line px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-fill"
-              >
-                <ArrowDownUp size={13} aria-hidden="true" /> {t('tripStops.sortByDate')}
-              </button>
-            )}
-          </div>
+          {(!startDate || (hasAnyDates && stops.length > 1)) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {!startDate ? (
+                <p className="text-xs text-muted">{t('tripStops.needDates')}</p>
+              ) : (
+                <span />
+              )}
+              {hasAnyDates && stops.length > 1 && (
+                <button
+                  type="button"
+                  onClick={sortByDate}
+                  className="inline-flex items-center gap-1.5 rounded-pill border border-line px-3 py-1 text-xs font-semibold text-ink transition-colors hover:bg-fill"
+                >
+                  <ArrowDownUp size={13} aria-hidden="true" /> {t('tripStops.sortByDate')}
+                </button>
+              )}
+            </div>
+          )}
 
           <ol className="space-y-2">
             {stops.map((stop, index) => {
