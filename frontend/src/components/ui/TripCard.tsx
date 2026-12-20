@@ -61,7 +61,7 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
           </div>
         )}
         <div
-          className="absolute bottom-3 right-3 flex -space-x-2"
+          className="absolute bottom-3 right-3 flex -space-x-2 rounded-full bg-white/50 p-0.5 shadow-sm backdrop-blur-md dark:bg-black/40"
           title={avatars.map((a) => a.username).join(', ')}
         >
           {visibleAvatars.map((a) =>
@@ -90,30 +90,30 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
         </div>
       </div>
 
-      {/* Fixed-height body: every slot reserves its space so all cards in a
-          grid line up regardless of title length or date range. */}
-      <div className="flex flex-1 flex-col gap-2 px-2 pb-2">
-        <h3 className="line-clamp-2 min-h-[2.75em] font-display text-[17px] font-bold leading-[1.375]" title={formatTripTitle(trip, prefs)}>
+      {/* Compact fixed-height body: single-line title + metadata row that
+          swaps to "Ver percurso →" on hover. */}
+      <div className="flex flex-1 flex-col gap-1.5 px-2 pb-1.5">
+        <h3 className="truncate font-display text-[17px] font-bold leading-[1.375]" title={formatTripTitle(trip, prefs)}>
           {formatTripTitle(trip, prefs)}
         </h3>
-        <div className="flex h-5 items-center gap-4 text-[13px] text-muted">
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <CalendarDays size={13} className="shrink-0" aria-hidden="true" />
-            <span className="truncate tabular-nums">{formatTripDateRange(trip.start_date, trip.end_date, prefs, true)}</span>
-          </span>
-          <span
-            className="inline-flex shrink-0 items-center gap-1.5"
-            title={t(trip.place_count === 1 ? 'trip.placeCount.one' : 'trip.placeCount.other', { count: trip.place_count })}
-          >
-            <MapPin size={13} aria-hidden="true" />
-            <span className="tabular-nums" aria-hidden="true">{trip.place_count}</span>
-            <span className="sr-only">
-              {t(trip.place_count === 1 ? 'trip.placeCount.one' : 'trip.placeCount.other', { count: trip.place_count })}
+        <div className="relative h-5">
+          <div className="flex h-full items-center gap-4 text-[13px] text-muted transition-opacity duration-200 group-hover:opacity-0">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <CalendarDays size={13} className="shrink-0" aria-hidden="true" />
+              <span className="truncate tabular-nums">{formatTripDateRange(trip.start_date, trip.end_date, prefs, true)}</span>
             </span>
-          </span>
-        </div>
-        <div className="mt-auto flex items-center justify-end pt-1">
-          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+            <span
+              className="inline-flex shrink-0 items-center gap-1.5"
+              title={t(trip.place_count === 1 ? 'trip.placeCount.one' : 'trip.placeCount.other', { count: trip.place_count })}
+            >
+              <MapPin size={13} aria-hidden="true" />
+              <span className="tabular-nums" aria-hidden="true">{trip.place_count}</span>
+              <span className="sr-only">
+                {t(trip.place_count === 1 ? 'trip.placeCount.one' : 'trip.placeCount.other', { count: trip.place_count })}
+              </span>
+            </span>
+          </div>
+          <span className="pointer-events-none absolute inset-0 inline-flex items-center gap-1 text-[13px] font-semibold text-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             {t('trips.viewRoute')} <ArrowRight size={13} aria-hidden="true" />
           </span>
         </div>
