@@ -71,19 +71,19 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
                 src={a.avatar_url}
                 alt={a.username}
                 loading="lazy"
-                className="h-7 w-7 rounded-full border border-white/40 object-cover dark:border-white/20"
+                className="h-7 w-7 rounded-full object-cover"
               />
             ) : (
               <span
                 key={a.username}
-                className="grid h-7 w-7 place-items-center rounded-full border border-white/40 bg-brand text-[11px] font-bold text-white dark:border-white/20"
+                className="grid h-7 w-7 place-items-center rounded-full bg-brand text-[11px] font-bold text-white"
               >
                 {a.username.charAt(0).toUpperCase()}
               </span>
             ),
           )}
           {extraCount > 0 && (
-            <span className="grid h-7 w-7 place-items-center rounded-full border border-white/40 bg-ink/80 text-[10px] font-bold text-surface backdrop-blur-sm dark:border-white/20">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-ink/80 text-[10px] font-bold text-surface backdrop-blur-sm">
               +{extraCount}
             </span>
           )}
