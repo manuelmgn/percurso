@@ -25,7 +25,10 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
   const extraCount = avatars.length - visibleAvatars.length
 
   return (
-    <Link to={`/viagens/${trip.id}`} className="card group flex h-full flex-col gap-4 p-3">
+    <Link
+      to={`/viagens/${trip.id}`}
+      className="card group flex h-full flex-col gap-4 p-3 hover:translate-y-0 hover:shadow-card active:scale-100 dark:hover:shadow-none"
+    >
       <div className="relative overflow-hidden rounded-2xl">
         {coverFailed ? (
           <div className="grid h-40 w-full place-items-center bg-primary-tint dark:bg-primary/20">
