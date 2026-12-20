@@ -181,7 +181,7 @@ export function AdminPage() {
       <AlertBanner message={successNotice} variant="success" />
 
       <div className="card">
-        <h3 className="mb-4 font-display text-lg font-semibold">{t('admin.createUserTitle')}</h3>
+        <h2 className="mb-4 font-display text-lg font-semibold">{t('admin.createUserTitle')}</h2>
         <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-4">
           <div>
             <label htmlFor="admin-new-username" className="mb-1 block text-sm font-medium">
@@ -275,7 +275,7 @@ export function AdminPage() {
       )}
 
       <div className="card">
-        <h3 className="mb-4 font-display text-lg font-semibold">{t('admin.userListTitle')}</h3>
+        <h2 className="mb-4 font-display text-lg font-semibold">{t('admin.userListTitle')}</h2>
         {/* Mobile card list */}
         <div className="space-y-3 md:hidden">
           {users.map((user) => (
@@ -318,7 +318,7 @@ export function AdminPage() {
       </div>
 
       <div className="card">
-        <h3 className="mb-2 font-display text-lg font-semibold">{t('admin.backupTitle')}</h3>
+        <h2 className="mb-2 font-display text-lg font-semibold">{t('admin.backupTitle')}</h2>
         <p className="mb-4 text-sm text-muted">
           {t('admin.backupDescription')}
         </p>

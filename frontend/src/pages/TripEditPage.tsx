@@ -627,7 +627,7 @@ export function TripEditPage() {
             )}
           </div>
 
-          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
             <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
               {isSubmitting ? t('tripEdit.saving') : t('actions.save')}
             </button>

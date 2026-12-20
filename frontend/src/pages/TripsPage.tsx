@@ -67,7 +67,7 @@ export function TripsPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('trips.title')}</h1>
         <Link to="/viagens/novo" className="btn-primary">
           {t('trips.create')}
@@ -140,7 +140,7 @@ export function TripsPage() {
                 </button>
               ))}
             </nav>
-            {hasActiveFilters && (
+            {hasActiveFilters && visibleTrips.length > 0 && (
               <div className="flex items-center gap-2">
                 <span className="text-xs tabular-nums text-muted">{resultCount}</span>
                 <button

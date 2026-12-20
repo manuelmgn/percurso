@@ -58,7 +58,7 @@ export function ProjectsPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('projects.title')}</h1>
         <Link to="/projetos/novo" className="btn-primary">
           {t('projects.create')}

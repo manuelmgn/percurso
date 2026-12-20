@@ -449,7 +449,14 @@ export function ImmichGallery({ trip, onTripUpdate }: ImmichGalleryProps) {
                     className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] dark:brightness-[0.85]"
                   />
                 </button>
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
+                {(canEditTrip || coverImmichAssetId === asset.id) && (
+                  <div
+                    className={`pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent transition-opacity ${
+                      coverImmichAssetId === asset.id ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
                 {coverImmichAssetId === asset.id &&
                   (canEditTrip ? (
                     <button

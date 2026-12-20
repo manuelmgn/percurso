@@ -115,7 +115,7 @@ export function PlaceDetailPage() {
 
           <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-display text-lg font-semibold">{t('places.relation.sectionTitle')}</h3>
+              <h2 className="font-display text-lg font-semibold">{t('places.relation.sectionTitle')}</h2>
               {!isEditingRelation && (
                 <button
                   type="button"
@@ -147,7 +147,7 @@ export function PlaceDetailPage() {
           </div>
         </div>
 
-        <div className="card overflow-hidden p-0 sm:p-0 lg:col-span-7">
+        <div className="overflow-hidden rounded-card shadow-card lg:col-span-7 dark:shadow-none">
           <div className="h-[280px] md:h-[380px] lg:h-full lg:min-h-[360px]">
             <MapView height="100%" markers={markers} polygons={polygons} />
           </div>
@@ -156,7 +156,7 @@ export function PlaceDetailPage() {
 
       <div className="grid gap-6 md:grid-cols-2">
         <div className="card">
-          <h3 className="mb-3 font-display text-lg font-semibold">{t('places.projects')}</h3>
+          <h2 className="mb-3 font-display text-lg font-semibold">{t('places.projects')}</h2>
           {place.projects.length === 0 ? (
             <p className="text-sm text-muted">
               {t('places.noProjects')}
@@ -181,7 +181,7 @@ export function PlaceDetailPage() {
         </div>
 
         <div className="card">
-          <h3 className="mb-3 font-display text-lg font-semibold">{t('places.tripHistory')}</h3>
+          <h2 className="mb-3 font-display text-lg font-semibold">{t('places.tripHistory')}</h2>
           {place.trips.length === 0 ? (
             <p className="text-sm text-muted">
               {t('places.noTripHistory')}

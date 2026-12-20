@@ -98,9 +98,32 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
     const url = panelUrl.trim()
     if (!url || !panel) return
     if (panel === 'link') {
+      let safeHref: string
+      try {
+        const parsed = new URL(url)
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          setPanelError(t('trip.linkErrorInvalid'))
+          return
+        }
+        safeHref = parsed.href
+      } catch {
+        setPanelError(t('trip.linkErrorInvalid'))
+        return
+      }
       closePanel()
       restoreSelection()
-      document.execCommand('createLink', false, url)
+      const selection = window.getSelection()
+      if (selection && !selection.isCollapsed) {
+        document.execCommand('createLink', false, safeHref)
+      } else {
+        // createLink is a no-op with an empty selection; insert a link node directly.
+        const escaped = safeHref
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+        document.execCommand('insertHTML', false, `<a href="${escaped}">${escaped}</a>`)
+      }
       handleInput()
       return
     }
@@ -272,7 +295,7 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
         />
       </div>
       {panel && (
-        <div className="flex flex-col gap-2 border-b border-line bg-bg/60 px-3 py-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 border-b border-line bg-bg/60 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             ref={panelInputRef}
             aria-label={panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}

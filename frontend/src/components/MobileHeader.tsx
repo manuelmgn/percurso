@@ -1,12 +1,16 @@
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { Bell, Search, ShieldCheck } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { useUnreadCount } from '@/context/UnreadCountContext'
 import { prefetchRoute } from '@/routes'
 
-const iconButton =
-  'relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bg text-ink transition-colors hover:bg-line/60 dark:bg-fill/60 dark:hover:bg-fill'
+const iconButtonClass = (isActive: boolean) =>
+  `relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors ${
+    isActive
+      ? 'bg-primary-tint text-primary dark:bg-primary/20'
+      : 'bg-bg text-ink hover:bg-line/60 dark:bg-fill/60 dark:hover:bg-fill'
+  }`
 
 /**
  * Mobile-only top bar, always visible above the content: app logo + wordmark
@@ -37,25 +41,25 @@ export function MobileHeader() {
         <span className="truncate font-display text-lg font-bold tracking-tight text-primary">{t('app.name')}</span>
       </Link>
 
-      <nav className="flex shrink-0 items-center gap-1.5" aria-label={t('nav.main')}>
-        <Link
+      <div className="flex shrink-0 items-center gap-1.5">
+        <NavLink
           to="/pesquisa"
           onTouchStart={prefetch('/pesquisa')}
           onFocus={prefetch('/pesquisa')}
           aria-label={t('nav.search')}
           title={t('nav.search')}
-          className={iconButton}
+          className={({ isActive }) => iconButtonClass(isActive)}
         >
           <Search size={19} aria-hidden="true" />
-        </Link>
+        </NavLink>
 
-        <Link
+        <NavLink
           to="/notificacoes"
           onTouchStart={prefetch('/notificacoes')}
           onFocus={prefetch('/notificacoes')}
           aria-label={t('nav.notifications')}
           title={t('nav.notifications')}
-          className={iconButton}
+          className={({ isActive }) => iconButtonClass(isActive)}
         >
           <Bell size={19} aria-hidden="true" />
           {unreadCount > 0 && (
@@ -63,28 +67,32 @@ export function MobileHeader() {
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}
-        </Link>
+        </NavLink>
 
         {user?.role === 'admin' && (
-          <Link
+          <NavLink
             to="/admin"
             onTouchStart={prefetch('/admin')}
             onFocus={prefetch('/admin')}
             aria-label={t('nav.admin')}
             title={t('nav.admin')}
-            className={iconButton}
+            className={({ isActive }) => iconButtonClass(isActive)}
           >
             <ShieldCheck size={19} aria-hidden="true" />
-          </Link>
+          </NavLink>
         )}
 
-        <Link
+        <NavLink
           to="/definicoes"
           onTouchStart={prefetch('/definicoes')}
           onFocus={prefetch('/definicoes')}
           aria-label={t('nav.settings')}
           title={t('nav.settings')}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full p-0 transition-opacity hover:opacity-85"
+          className={({ isActive }) =>
+            `grid h-10 w-10 shrink-0 place-items-center rounded-full p-0 transition-opacity hover:opacity-85 ${
+              isActive ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''
+            }`
+          }
         >
           {user?.avatar_url ? (
             <img
@@ -97,8 +105,8 @@ export function MobileHeader() {
               {user?.username.charAt(0).toUpperCase() ?? '?'}
             </span>
           )}
-        </Link>
-      </nav>
+        </NavLink>
+      </div>
     </header>
   )
 }

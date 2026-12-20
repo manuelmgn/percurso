@@ -45,6 +45,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
   const [isSaving, setIsSaving] = useState(false)
   const [zoom, setZoom] = useState(MIN_ZOOM)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState(false)
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; baseX: number; baseY: number } | null>(null)
   const swipeRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null)
 
@@ -127,6 +128,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
         baseX: pan.x,
         baseY: pan.y,
       }
+      setIsDragging(true)
     } else {
       swipeRef.current = {
         pointerId: e.pointerId,
@@ -144,7 +146,10 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
   }
 
   const onPointerUp = (e: React.PointerEvent) => {
-    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null
+    if (dragRef.current?.pointerId === e.pointerId) {
+      dragRef.current = null
+      setIsDragging(false)
+    }
     const swipe = swipeRef.current
     if (swipe && swipe.pointerId === e.pointerId) {
       swipeRef.current = null
@@ -203,6 +208,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
       <div
         className="relative z-10 flex items-center justify-between gap-3 px-4 pb-2"
         style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
+        onClick={(e) => e.stopPropagation()}
       >
         <span className="text-sm tabular-nums text-white/70">
           {index + 1} / {photos.length}
@@ -247,7 +253,9 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
             draggable={false}
-            className={`max-h-[68vh] w-full touch-none select-none rounded-2xl object-contain shadow-pop transition-transform duration-200 sm:max-h-[72vh] sm:w-auto sm:max-w-full ${
+            className={`max-h-[68vh] w-full touch-none select-none rounded-2xl object-contain shadow-pop sm:max-h-[72vh] sm:w-auto sm:max-w-full ${
+              isDragging ? '' : 'transition-transform duration-200'
+            } ${
               zoom > MIN_ZOOM ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
             }`}
             style={{ transform: `scale(${zoom}) translate(${pan.x / zoom}px, ${pan.y / zoom}px)` }}

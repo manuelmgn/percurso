@@ -230,9 +230,21 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange
                 />
               </button>
               {/* Subtle dark gradients keep the white icon buttons legible
-                  over bright photos, in both themes. */}
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-black/35 to-transparent" aria-hidden="true" />
+                  over bright photos, shown only where controls exist. */}
+              {(canEditTrip || canManage(photo) || coverPhotoId === photo.id) && (
+                <div
+                  className={`pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent transition-opacity ${
+                    coverPhotoId === photo.id ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+              {canEditTrip && (photos ?? []).length > 1 && (
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-black/35 to-transparent opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+                  aria-hidden="true"
+                />
+              )}
               {coverPhotoId === photo.id &&
                 (canEditTrip ? (
                   <button
