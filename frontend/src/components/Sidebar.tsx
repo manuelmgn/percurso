@@ -7,6 +7,7 @@ import {
   LogOut,
   MapPin,
   PieChart,
+  Plus,
   Search,
   ShieldCheck,
 } from 'lucide-react'
@@ -15,11 +16,14 @@ import { useAuth } from '@/context/AuthContext'
 import { useUnreadCount } from '@/context/UnreadCountContext'
 import { prefetchRoute } from '@/routes'
 
-const items = [
+const principalItems = [
   { to: '/', icon: Home, key: 'nav.home', end: true },
   { to: '/viagens', icon: Compass, key: 'nav.trips' },
   { to: '/projetos', icon: Briefcase, key: 'nav.projects' },
   { to: '/lugares', icon: MapPin, key: 'nav.places' },
+]
+
+const exploreItems = [
   { to: '/estatisticas', icon: PieChart, key: 'nav.stats' },
   { to: '/pesquisa', icon: Search, key: 'nav.search' },
   { to: '/notificacoes', icon: Bell, key: 'nav.notifications' },
@@ -29,6 +33,34 @@ export function Sidebar() {
   const { t } = useTranslation()
   const { user, logout } = useAuth()
   const { unreadCount } = useUnreadCount()
+
+  const renderItem = ({ to, icon: Icon, key, end }: { to: string; icon: typeof Home; key: string; end?: boolean }) => (
+    <NavLink
+      key={to}
+      to={to}
+      end={end}
+      onMouseEnter={() => prefetchRoute(to)}
+      onFocus={() => prefetchRoute(to)}
+      onTouchStart={() => prefetchRoute(to)}
+      className={({ isActive }) =>
+        `nav-item ${isActive ? 'bg-primary-tint font-semibold text-primary dark:bg-primary/20' : ''}`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span className="relative">
+            <Icon size={18} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
+            {to === '/notificacoes' && unreadCount > 0 && (
+              <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </span>
+          {t(key)}
+        </>
+      )}
+    </NavLink>
+  )
 
   return (
     <aside className="sticky top-6 m-6 hidden h-[calc(100vh-3rem)] w-[232px] shrink-0 flex-col rounded-card bg-surface p-4 shadow-card md:flex dark:border dark:border-line">
@@ -44,35 +76,29 @@ export function Sidebar() {
         <span className="font-display text-xl font-bold tracking-tight text-primary">{t('app.name')}</span>
       </Link>
 
-      {/* Navigation */}
-      <nav className="mt-8 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label={t('nav.main')}>
-        {items.map(({ to, icon: Icon, key, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            onMouseEnter={() => prefetchRoute(to)}
-            onFocus={() => prefetchRoute(to)}
-            onTouchStart={() => prefetchRoute(to)}
-            className={({ isActive }) =>
-              `nav-item ${isActive ? 'bg-primary-tint font-semibold text-primary dark:bg-primary/20' : ''}`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span className="relative">
-                  <Icon size={18} strokeWidth={isActive ? 2.4 : 2} />
-                  {to === '/notificacoes' && unreadCount > 0 && (
-                    <span className="absolute -right-2 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </span>
-                {t(key)}
-              </>
-            )}
-          </NavLink>
-        ))}
+      <Link
+        to="/viagens/novo"
+        onMouseEnter={() => prefetchRoute('/viagens/novo')}
+        onFocus={() => prefetchRoute('/viagens/novo')}
+        onTouchStart={() => prefetchRoute('/viagens/novo')}
+        className="btn-primary mt-5 w-full"
+      >
+        <Plus size={16} aria-hidden="true" />
+        {t('trips.create')}
+      </Link>
+
+      {/* Navigation, grouped in two sections for scannability */}
+      <nav className="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label={t('nav.main')}>
+        <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-[1.2px] text-muted">
+          {t('sidebar.principal')}
+        </p>
+        {principalItems.map(renderItem)}
+
+        <p className="mt-4 px-4 pb-1 text-[11px] font-bold uppercase tracking-[1.2px] text-muted">
+          {t('sidebar.explore')}
+        </p>
+        {exploreItems.map(renderItem)}
+
         {user?.role === 'admin' && (
           <NavLink
             to="/admin"
@@ -85,7 +111,7 @@ export function Sidebar() {
           >
             {({ isActive }) => (
               <>
-                <ShieldCheck size={18} strokeWidth={isActive ? 2.4 : 2} />
+                <ShieldCheck size={18} strokeWidth={isActive ? 2.4 : 2} aria-hidden="true" />
                 {t('nav.admin')}
               </>
             )}
@@ -94,7 +120,7 @@ export function Sidebar() {
       </nav>
 
       {/* User */}
-      <div className="mt-auto flex items-center gap-1 rounded-2xl bg-bg p-2">
+      <div className="mt-auto flex items-center gap-1 rounded-2xl bg-bg p-2 dark:border dark:border-line/60">
         <Link
           to="/definicoes"
           onMouseEnter={() => prefetchRoute('/definicoes')}

@@ -26,6 +26,25 @@ export function InfoTooltip({ text, align = 'start', className = '' }: InfoToolt
   const id = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
+  const [effectiveAlign, setEffectiveAlign] = useState<Align>(align)
+
+  const openAt = (next: boolean) => {
+    if (next) {
+      // Flip the bubble away from narrow-screen edges so it never clips.
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (rect) {
+        const maxW = Math.min(240, window.innerWidth - 32)
+        if (align === 'start' && rect.left + maxW > window.innerWidth) {
+          setEffectiveAlign('end')
+        } else if (align === 'end' && rect.right - maxW < 0) {
+          setEffectiveAlign('start')
+        } else {
+          setEffectiveAlign(align)
+        }
+      }
+    }
+    setOpen(next)
+  }
 
   // Tapping outside closes the bubble on touch devices, where there is no
   // pointer-leave event to rely on.
@@ -49,7 +68,7 @@ export function InfoTooltip({ text, align = 'start', className = '' }: InfoToolt
         aria-label={t('tooltip.moreInfo')}
         aria-describedby={id}
         onPointerEnter={(event) => {
-          if (event.pointerType === 'mouse') setOpen(true)
+          if (event.pointerType === 'mouse') openAt(true)
         }}
         onPointerLeave={(event) => {
           if (event.pointerType === 'mouse') setOpen(false)
@@ -58,13 +77,13 @@ export function InfoTooltip({ text, align = 'start', className = '' }: InfoToolt
           if (event.pointerType === 'mouse') return
           // Prevent the synthetic focus/click so the tap only toggles once.
           event.preventDefault()
-          setOpen((value) => !value)
+          openAt(!open)
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => openAt(true)}
         onBlur={() => setOpen(false)}
         onClick={(event) => {
           // Keyboard activation (Enter/Space) has no pointer detail.
-          if (event.detail === 0) setOpen(true)
+          if (event.detail === 0) openAt(true)
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') setOpen(false)
@@ -76,7 +95,7 @@ export function InfoTooltip({ text, align = 'start', className = '' }: InfoToolt
       <span
         id={id}
         role="tooltip"
-        className={`info-tooltip-bubble ${alignClasses[align]} ${open ? 'opacity-100' : 'opacity-0'}`}
+        className={`info-tooltip-bubble ${alignClasses[effectiveAlign]} ${open ? 'opacity-100' : 'opacity-0'}`}
       >
         {text}
       </span>

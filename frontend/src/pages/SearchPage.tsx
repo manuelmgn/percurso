@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Search } from 'lucide-react'
+import { Compass, FolderOpen, MapPin, Search } from 'lucide-react'
 import { api } from '@/api'
 import { PageShell } from '@/components/PageShell'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
+import { ProgressBar } from '@/components/ui/ProgressBar'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/i18n'
 import { formatHierarchy, formatTripDateRange, formatTripTitle } from '@/utils/format'
@@ -84,7 +85,7 @@ export function SearchPage() {
         />
       </div>
 
-      <h2 className="font-display text-2xl font-bold">{t('search.title')}</h2>
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('search.title')}</h1>
 
       {q.length < 2 ? (
         <div className="card py-8 text-center">
@@ -115,7 +116,10 @@ export function SearchPage() {
 
           {!isLoading && !error && results && results.trips.length > 0 && (
             <section className="space-y-3">
-              <h3 className="font-display text-lg font-semibold">{t('nav.trips')}</h3>
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <Compass size={17} className="text-primary" aria-hidden="true" />
+                {t('nav.trips')} <span className="text-sm font-medium tabular-nums text-muted">({results.trips.length})</span>
+              </h3>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {results.trips.map((trip) => (
                   <Link key={trip.id} to={`/viagens/${trip.id}`} className="card block">
@@ -135,18 +139,29 @@ export function SearchPage() {
 
           {!isLoading && !error && results && results.projects.length > 0 && (
             <section className="space-y-3">
-              <h3 className="font-display text-lg font-semibold">{t('nav.projects')}</h3>
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <FolderOpen size={17} className="text-coral" aria-hidden="true" />
+                {t('nav.projects')} <span className="text-sm font-medium tabular-nums text-muted">({results.projects.length})</span>
+              </h3>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {results.projects.map((project) => (
                   <Link key={project.id} to={`/projetos/${project.id}`} className="card block">
                     <p className="font-display font-semibold text-ink">
                       {project.name}
                     </p>
-                    <p className="mt-2 text-sm text-muted">
-                      {t('search.projectProgress', { visited: project.visited_places, total: project.total_places })}
-                      {' · '}
-                      {project.progress_percent}%
-                    </p>
+                    <div className="mt-3">
+                      <ProgressBar
+                        percent={project.progress_percent}
+                        heightClass="h-2"
+                        roundedClass="rounded-full"
+                        fillClass="bg-primary-600"
+                      />
+                      <p className="mt-2 text-sm text-muted tabular-nums">
+                        {t('search.projectProgress', { visited: project.visited_places, total: project.total_places })}
+                        {' · '}
+                        {Math.round(project.progress_percent)}%
+                      </p>
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -155,7 +170,10 @@ export function SearchPage() {
 
           {!isLoading && !error && results && results.places.length > 0 && (
             <section className="space-y-3">
-              <h3 className="font-display text-lg font-semibold">{t('nav.places')}</h3>
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <MapPin size={17} className="text-plum dark:text-plum-tint" aria-hidden="true" />
+                {t('nav.places')} <span className="text-sm font-medium tabular-nums text-muted">({results.places.length})</span>
+              </h3>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {results.places.map((place) => (
                   <Link key={place.id} to={`/lugares/${place.id}`} className="card block">

@@ -229,6 +229,10 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange
                   className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] dark:brightness-[0.85]"
                 />
               </button>
+              {/* Subtle dark gradients keep the white icon buttons legible
+                  over bright photos, in both themes. */}
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 rounded-b-2xl bg-gradient-to-t from-black/35 to-transparent" aria-hidden="true" />
               {coverPhotoId === photo.id &&
                 (canEditTrip ? (
                   <button
@@ -236,16 +240,16 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange
                     onClick={() => handleClearCover()}
                     aria-label={t('trip.clearCover')}
                     title={t('trip.coverPhoto')}
-                    className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-primary text-white shadow-pop"
+                    className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-primary text-white shadow-pop"
                   >
-                    <Star size={14} fill="currentColor" aria-hidden="true" />
+                    <Star size={15} fill="currentColor" aria-hidden="true" />
                   </button>
                 ) : (
                   <span
-                    className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-primary text-white shadow-pop"
+                    className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-primary text-white shadow-pop"
                     title={t('trip.coverPhoto')}
                   >
-                    <Star size={14} fill="currentColor" aria-hidden="true" />
+                    <Star size={15} fill="currentColor" aria-hidden="true" />
                   </span>
                 ))}
               {canManage(photo) && (
@@ -254,9 +258,10 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange
                   onClick={() => handleDelete(photo)}
                   disabled={deletingPhotoId !== null}
                   aria-label={t('trip.deletePhoto')}
-                  className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white opacity-0 shadow-pop transition-opacity hover:bg-red-600 group-hover:opacity-100 focus:opacity-100"
+                  title={t('trip.deletePhoto')}
+                  className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white opacity-100 shadow-pop backdrop-blur-sm transition-opacity hover:bg-red-600 focus:opacity-100 disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <Trash2 size={14} aria-hidden="true" />
+                  <Trash2 size={15} aria-hidden="true" />
                 </button>
               )}
               {canEditTrip && coverPhotoId !== photo.id && (
@@ -264,30 +269,31 @@ export function TripPhotos({ trip, embedded = false, onTripUpdate, onCountChange
                   type="button"
                   onClick={() => handleSetCover(photo)}
                   aria-label={t('trip.setAsCover')}
-                  className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white opacity-0 shadow-pop transition-opacity hover:bg-primary group-hover:opacity-100 focus:opacity-100"
+                  title={t('trip.setAsCover')}
+                  className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white opacity-100 shadow-pop backdrop-blur-sm transition-opacity hover:bg-primary focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                 >
-                  <Star size={14} aria-hidden="true" />
+                  <Star size={15} aria-hidden="true" />
                 </button>
               )}
               {canEditTrip && (photos ?? []).length > 1 && (
-                <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5 opacity-0 shadow-pop transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                <span className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1.5 opacity-100 shadow-pop transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                   <button
                     type="button"
                     onClick={() => handleMove(index, -1)}
                     disabled={index === 0 || isReordering}
                     aria-label={t('trip.movePhotoLeft')}
-                    className="grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white transition-colors hover:bg-primary disabled:opacity-40"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-primary disabled:opacity-40"
                   >
-                    <ChevronLeft size={14} aria-hidden="true" />
+                    <ChevronLeft size={15} aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleMove(index, 1)}
                     disabled={index === (photos ?? []).length - 1 || isReordering}
                     aria-label={t('trip.movePhotoRight')}
-                    className="grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white transition-colors hover:bg-primary disabled:opacity-40"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-primary disabled:opacity-40"
                   >
-                    <ChevronRight size={14} aria-hidden="true" />
+                    <ChevronRight size={15} aria-hidden="true" />
                   </button>
                 </span>
               )}

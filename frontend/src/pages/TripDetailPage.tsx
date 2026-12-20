@@ -20,8 +20,15 @@ import { formatDate, formatPlaceType, formatShortDay, formatTripDateRange, forma
 import { parseCompanionsText } from '@/utils/forms'
 import type { Trip, TripDeleteWarning } from '@/types'
 
-// Rotating accent colours for the itinerary timeline nodes.
+// Rotating accent colours for the itinerary timeline nodes only; the labels
+// use semantic classes so their contrast holds on cards in both themes.
 const DAY_COLORS = ['#C1075D', '#E06F56', '#6B21A8', '#FFD64E']
+const STOP_LABEL_CLASSES = [
+  'text-primary',
+  'text-coral',
+  'text-plum dark:text-plum-tint',
+  'text-amber-deep dark:text-amber',
+]
 
 export function TripDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -133,9 +140,16 @@ export function TripDetailPage() {
         </>
       ) : (
         <>
-      {/* Hero full-bleed: trip map (or brand gradient) with a legibility veil. */}
-      <div className="relative h-56 overflow-hidden rounded-card shadow-card md:h-72">
-        {trip.places.length > 0 ? (
+      {/* Hero full-bleed: cover photo when set, else the trip map or brand
+          gradient, always under a dark legibility veil. */}
+      <div className="relative flex min-h-[240px] flex-col justify-end overflow-hidden rounded-card shadow-card sm:h-72">
+        {trip.cover_photo_url ? (
+          <img
+            src={trip.cover_photo_url}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : trip.places.length > 0 ? (
           <div className="absolute inset-0 dark:brightness-[0.85]">
             <MapView markers={tripMarkers} height="100%" />
           </div>
@@ -143,18 +157,26 @@ export function TripDetailPage() {
           <div className="absolute inset-0 bg-brand" />
         )}
         {/* Black (not ink) so the legibility veil stays dark in both themes. */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/20 via-transparent to-black/80" />
+        <div
+          className={`pointer-events-none absolute inset-0 bg-gradient-to-b ${
+            trip.cover_photo_url
+              ? 'from-black/25 via-black/15 to-black/80'
+              : 'from-black/20 via-transparent to-black/80'
+          }`}
+        />
         <Link
           to="/viagens"
-          className="absolute left-6 top-6 inline-flex items-center gap-2 rounded-pill bg-white/95 px-4 py-2 text-[13px] font-semibold text-ink shadow-pop transition-colors hover:bg-white dark:bg-surface/95 dark:hover:bg-surface"
+          className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-pill bg-white/95 px-4 py-2 text-[13px] font-semibold text-ink shadow-pop transition-colors hover:bg-white sm:left-6 sm:top-6 dark:bg-surface/95 dark:hover:bg-surface"
         >
           <ArrowLeft size={14} /> {t('nav.trips')}
         </Link>
-        <StatusChip status={status} className="absolute right-6 top-6" />
-        <div className="absolute bottom-5 left-6 right-6 text-white">
+        <StatusChip status={status} className="absolute right-4 top-4 sm:right-6 sm:top-6" />
+        <div className="relative px-4 pb-5 text-white sm:px-6">
           {/* Explicit text-white: the global h1 colour beats inheritance. */}
-          <h1 className="font-display text-[34px] font-bold leading-tight text-white">{formatTripTitle(trip, user)}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-5 text-sm text-white/85">
+          <h1 className="line-clamp-2 font-display text-2xl font-bold leading-tight text-white sm:text-[34px]">
+            {formatTripTitle(trip, user)}
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-white/85 sm:gap-5">
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays size={15} aria-hidden="true" />
               {formatTripDateRange(trip.start_date, trip.end_date, user)}
@@ -239,13 +261,11 @@ export function TripDetailPage() {
             <ol className="timeline mt-8 space-y-9">
               {trip.places.map((place, index) => {
                 const color = DAY_COLORS[index % DAY_COLORS.length]
+                const labelClass = STOP_LABEL_CLASSES[index % STOP_LABEL_CLASSES.length]
                 return (
                   <li key={place.id} className="relative">
                     <span className="timeline-node" style={{ background: color }} aria-hidden="true" />
-                    <p
-                      className="text-[11px] font-bold uppercase tracking-[1.5px]"
-                      style={{ color }}
-                    >
+                    <p className={`text-[11px] font-bold uppercase tracking-[1.5px] ${labelClass}`}>
                       {/* "Paragem N" always (order is manual); the visit
                           day(s) are appended only when actually recorded. */}
                       {t('trip.stopLabel', { n: index + 1 })}
@@ -290,16 +310,16 @@ export function TripDetailPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-4">
-            <div className="card p-4 text-center">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="card p-3 text-center tabular-nums sm:p-4">
               <p className="font-display text-[21px] font-bold">{dayCount}</p>
               <p className="text-xs text-muted">{t(dayCount === 1 ? 'trip.days.one' : 'trip.days.other')}</p>
             </div>
-            <div className="card p-4 text-center">
+            <div className="card p-3 text-center tabular-nums sm:p-4">
               <p className="font-display text-[21px] font-bold">{trip.places.length}</p>
               <p className="text-xs text-muted">{t(trip.places.length === 1 ? 'units.place.one' : 'units.place.other')}</p>
             </div>
-            <div className="card p-4 text-center">
+            <div className="card p-3 text-center tabular-nums sm:p-4">
               <p className="font-display text-[21px] font-bold">{trip.projects.length}</p>
               <p className="text-xs text-muted">{t(trip.projects.length === 1 ? 'units.project.one' : 'units.project.other')}</p>
             </div>

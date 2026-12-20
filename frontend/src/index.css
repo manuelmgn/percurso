@@ -28,6 +28,14 @@
     color-scheme: light dark;
   }
 
+  /* Keep focused fields clear of the fixed mobile bars (WCAG 2.4.11). */
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+      scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+  }
+
   body {
     @apply bg-bg text-ink;
     font-family: 'Inter', system-ui, sans-serif;
@@ -55,6 +63,14 @@
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Sora', 'Inter', system-ui, sans-serif;
     @apply text-ink;
+  }
+
+  /* Modern Web Guidance: balanced headings, prettier paragraphs. */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p, li {
+    text-wrap: pretty;
   }
 
   *:focus-visible {
@@ -104,7 +120,7 @@
 @layer components {
   /* Base card — white solid, 24px radius, warm soft shadow (rediseño §3.2) */
   .card {
-    @apply rounded-card bg-surface p-6 shadow-card transition-shadow duration-200 dark:border dark:shadow-none;
+    @apply rounded-card bg-surface p-4 shadow-card transition-shadow duration-200 dark:border dark:shadow-none sm:p-6;
   }
 
   /* Calm GPU-composited skeleton shimmer (respects prefers-reduced-motion). */
@@ -158,7 +174,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center gap-2 rounded-pill bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand transition-all duration-200 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-50 dark:focus-visible:ring-offset-bg;
+    @apply inline-flex items-center justify-center gap-2 rounded-pill bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand transition-all duration-200 hover:brightness-105 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-50 dark:focus-visible:ring-offset-bg;
   }
 
   /* Danger variant for destructive actions (delete, remove). */
@@ -174,15 +190,15 @@
 
   /* Secondary variant used by ProjectDetailPage. */
   .btn-secondary {
-    @apply rounded-pill bg-coral px-4 py-2 font-medium text-white transition-all duration-200 hover:bg-coral-600 focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-50 dark:focus-visible:ring-offset-bg;
+    @apply inline-flex items-center justify-center gap-2 rounded-pill bg-coral px-5 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:bg-coral-600 focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 active:scale-[0.97] disabled:opacity-50 dark:focus-visible:ring-offset-bg;
   }
 
   .btn-outline {
-    @apply inline-flex items-center gap-2 rounded-pill border border-line bg-surface px-5 py-2.5 text-sm font-medium text-ink transition-all duration-200 hover:bg-line/40 focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] dark:hover:bg-line/40;
+    @apply inline-flex items-center justify-center gap-2 rounded-pill border border-line bg-surface px-5 py-2.5 text-sm font-medium text-ink transition-all duration-200 hover:bg-line/40 focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] dark:hover:bg-line/40;
   }
 
   .input {
-    @apply w-full min-w-0 rounded-pill border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-muted transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply w-full min-w-0 rounded-pill border border-line bg-surface px-4 py-2.5 text-base text-ink placeholder:text-muted transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 md:text-sm;
   }
 
   /* Multiline textareas: a pill radius turns tall boxes into capsules that
@@ -236,7 +252,7 @@
     @apply inline-flex items-center rounded-pill border border-line bg-surface px-4 py-2 text-[13px] font-medium text-muted transition-colors hover:text-ink;
   }
   .chip[data-active='true'] {
-    @apply border-ink bg-ink text-white;
+    @apply border-ink bg-ink text-surface;
   }
 
   /* Status chip over trip photos */
@@ -255,7 +271,13 @@
   /* Info tooltip (ui/InfoTooltip.tsx): a tiny semi-transparent bubble with a
      clear "?" in the middle, plus its semi-transparent hint bubble. */
   .info-tooltip-trigger {
-    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[10px] font-bold leading-none text-primary backdrop-blur-sm transition-colors hover:bg-primary/20 dark:border-primary/30 dark:bg-primary/20;
+    @apply relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[10px] font-bold leading-none text-primary backdrop-blur-sm transition-colors hover:bg-primary/20 dark:border-primary/30 dark:bg-primary/20;
+  }
+  /* Enlarged invisible touch target (44×44) without growing the bubble. */
+  .info-tooltip-trigger::after {
+    content: '';
+    position: absolute;
+    inset: -0.875rem;
   }
 
   .info-tooltip-bubble {
@@ -362,16 +384,8 @@
   color: #f470a3;
 }
 
-/* Prevent zoom gestures on mobile and touch devices. Scope the touch-action
-   rule to the root only: a universal selector plus overscroll-behavior:none
-   on the root scroller froze wheel scrolling in Safari. Pinch zoom on
-   trackpads is still blocked by the guards in main.tsx. */
-html,
-body {
-  touch-action: pan-x pan-y;
-  -ms-touch-action: pan-x pan-y;
-}
-
+/* Keep pinch-zoom enabled for accessibility; controls avoid the double-tap
+   delay with touch-action: manipulation. */
 button,
 a,
 input,
@@ -417,15 +431,24 @@ textarea {
 
 .leaflet-touch .leaflet-control-zoom a,
 .leaflet-control-zoom a {
-  width: 28px !important;
-  height: 28px !important;
-  line-height: 26px !important;
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 34px !important;
   border-radius: 0 !important;
-  font-size: 15px !important;
+  font-size: 17px !important;
   font-weight: 600;
   background-color: rgb(var(--color-surface) / 0.92) !important;
   color: rgb(var(--color-text)) !important;
   border-bottom-color: rgb(var(--color-line)) !important;
+}
+
+@media (pointer: coarse) {
+  .leaflet-touch .leaflet-control-zoom a,
+  .leaflet-control-zoom a {
+    width: 40px !important;
+    height: 40px !important;
+    line-height: 38px !important;
+  }
 }
 
 .leaflet-touch .leaflet-control-zoom a:hover,

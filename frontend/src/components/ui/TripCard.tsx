@@ -34,7 +34,7 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
         )}
         {trip.projects.length > 0 && (
           <div
-            className="absolute right-3 top-3 flex max-w-[85%] flex-wrap justify-end gap-1"
+            className="absolute right-3 top-3 flex max-w-[calc(100%-3.5rem)] flex-wrap justify-end gap-1"
             title={trip.projects.map((p) => p.name).join(', ')}
           >
             {trip.projects.slice(0, 2).map((p) => (
@@ -83,7 +83,7 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
           >
             {trip.creator_username.charAt(0).toUpperCase()}
           </span>
-          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary opacity-0 transition-opacity group-hover:opacity-100">
+          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
             {t('trips.viewRoute')} <ArrowRight size={13} aria-hidden="true" />
           </span>
         </div>

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Route } from 'lucide-react'
+import { Route, Search } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { api } from '@/api'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
@@ -59,10 +59,16 @@ export function TripsPage() {
     })
   }, [trips, filters, user])
 
+  const hasActiveFilters = filters.query.trim() !== '' || filters.status !== 'todas'
+  const resultCount = t(
+    visibleTrips.length === 1 ? 'filters.results.one' : 'filters.results.other',
+    { count: visibleTrips.length },
+  )
+
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-2xl font-bold">{t('trips.title')}</h2>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('trips.title')}</h1>
         <Link to="/viagens/novo" className="btn-primary">
           {t('trips.create')}
         </Link>
@@ -87,14 +93,21 @@ export function TripsPage() {
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="trips-search">
                 {t('trips.searchLabel')}
               </label>
-              <input
-                id="trips-search"
-                type="search"
-                value={filters.query}
-                onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
-                placeholder={t('trips.searchPlaceholder')}
-                className="input"
-              />
+              <div className="relative">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="trips-search"
+                  type="search"
+                  value={filters.query}
+                  onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
+                  placeholder={t('trips.searchPlaceholder')}
+                  className="input pl-10"
+                />
+              </div>
             </div>
             <div className="sm:w-56">
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="trips-sort">
@@ -113,19 +126,33 @@ export function TripsPage() {
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-2" aria-label={t('trips.filters')}>
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                className="chip"
-                data-active={filters.status === f}
-                onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
-              >
-                {t(`trips.filter.${f}`)}
-              </button>
-            ))}
-          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <nav className="flex flex-wrap gap-2" aria-label={t('trips.filters')}>
+              {STATUS_FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="chip"
+                  data-active={filters.status === f}
+                  onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
+                >
+                  {t(`trips.filter.${f}`)}
+                </button>
+              ))}
+            </nav>
+            {hasActiveFilters && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs tabular-nums text-muted">{resultCount}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilters(DEFAULT_FILTERS)}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  {t('actions.clearFilters')}
+                </button>
+              </div>
+            )}
+          </div>
 
           {visibleTrips.length === 0 ? (
             <div className="card py-8 text-center">

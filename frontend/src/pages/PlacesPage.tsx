@@ -13,7 +13,7 @@ import { useTranslation } from '@/i18n'
 import { checkAndCelebrate } from '@/utils/milestones'
 import { formatHierarchy, formatPlaceType, placeTypeTitle } from '@/utils/format'
 import { PLACE_TYPES, type PlaceOverviewItem, type PlaceRelationInput, type PlaceType } from '@/types'
-import { MapPin, Plus } from 'lucide-react'
+import { MapPin, Plus, Search } from 'lucide-react'
 
 type StatusFilter = 'all' | 'visited' | 'pending' | 'residence' | 'frequent'
 type SortOrder = 'alpha' | 'most_visited' | 'recent'
@@ -103,11 +103,17 @@ export function PlacesPage() {
   }, [places, filters])
 
   const updateFilters = (patch: Partial<PlacesFilters>) => setFilters((prev) => ({ ...prev, ...patch }))
+  const hasActiveFilters =
+    filters.query.trim() !== '' || filters.placeType !== '' || filters.status !== 'all'
+  const resultCount = t(
+    visiblePlaces.length === 1 ? 'filters.results.one' : 'filters.results.other',
+    { count: visiblePlaces.length },
+  )
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-2xl font-bold">{t('places.title')}</h2>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('places.title')}</h1>
         <button
           type="button"
           onClick={() => {
@@ -211,14 +217,21 @@ export function PlacesPage() {
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-search">
                 {t('places.searchLabel')}
               </label>
-              <input
-                id="places-search"
-                type="search"
-                value={filters.query}
-                onChange={(e) => updateFilters({ query: e.target.value })}
-                placeholder={t('places.searchPlaceholder')}
-                className="input"
-              />
+              <div className="relative">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="places-search"
+                  type="search"
+                  value={filters.query}
+                  onChange={(e) => updateFilters({ query: e.target.value })}
+                  placeholder={t('places.searchPlaceholder')}
+                  className="input pl-10"
+                />
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-type">
@@ -271,6 +284,19 @@ export function PlacesPage() {
               </select>
             </div>
           </div>
+
+          {hasActiveFilters && visiblePlaces.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs tabular-nums text-muted">{resultCount}</span>
+              <button
+                type="button"
+                onClick={() => setFilters(DEFAULT_FILTERS)}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {t('actions.clearFilters')}
+              </button>
+            </div>
+          )}
 
           {visiblePlaces.length === 0 ? (
             <div className="card py-8 text-center">

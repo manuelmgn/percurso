@@ -51,7 +51,7 @@ export function UserProfilePage() {
             </div>
           )}
           <div className="flex-1">
-            <h2 className="font-display text-2xl font-bold">{profile.username}</h2>
+            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{profile.username}</h1>
             <p className="mt-1 text-sm text-muted">
               {t('userProfile.memberSince', { date: formatMemberSince(profile.created_at) })}
             </p>

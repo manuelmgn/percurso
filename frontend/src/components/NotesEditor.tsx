@@ -10,9 +10,9 @@ interface NotesEditorProps {
 }
 
 const toolbarButtonClass =
-  'inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-1.5 text-sm font-medium text-muted transition-colors hover:bg-line/50 hover:text-ink disabled:opacity-50 dark:hover:bg-fill/60'
+  'inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-medium text-muted transition-colors hover:bg-line/50 hover:text-ink disabled:opacity-50 dark:hover:bg-fill/60'
 
-const toolbarIconButtonClass = `${toolbarButtonClass} w-8 px-0`
+const toolbarIconButtonClass = `${toolbarButtonClass} w-9 px-0`
 
 // Extracts the video ID from the usual YouTube URL shapes.
 function youtubeVideoId(url: string): string | null {
@@ -30,6 +30,16 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  // Inline mini-panel for link/video insertion (replaces window.prompt).
+  const [panel, setPanel] = useState<'link' | 'video' | null>(null)
+  const [panelUrl, setPanelUrl] = useState('')
+  const [panelError, setPanelError] = useState('')
+  const panelInputRef = useRef<HTMLInputElement>(null)
+  const savedRangeRef = useRef<Range | null>(null)
+
+  useEffect(() => {
+    if (panel) panelInputRef.current?.focus()
+  }, [panel])
 
   // Keep the DOM in sync when the value changes from outside (e.g. initial load).
   useEffect(() => {
@@ -49,22 +59,53 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
     handleInput()
   }
 
-  const handleLink = () => {
-    const url = window.prompt(t('notesEditor.linkUrl'))
-    if (!url) return
-    exec('createLink', url)
+  const openPanel = (kind: 'link' | 'video') => {
+    const el = editorRef.current
+    const selection = window.getSelection()
+    if (el && selection && selection.rangeCount > 0 && el.contains(selection.anchorNode)) {
+      savedRangeRef.current = selection.getRangeAt(0).cloneRange()
+    }
+    setPanel((current) => (current === kind ? null : kind))
+    setPanelUrl('')
+    setPanelError('')
   }
 
-  const handleVideo = () => {
-    const url = window.prompt(t('notesEditor.videoUrl'))
-    if (!url) return
-    const videoId = youtubeVideoId(url.trim())
-    if (!videoId) {
-      setUploadError(t('notesEditor.invalidYoutubeUrl'))
+  const closePanel = () => {
+    setPanel(null)
+    setPanelUrl('')
+    setPanelError('')
+  }
+
+  // The panel input stole the selection; put the caret back where it was.
+  const restoreSelection = () => {
+    const el = editorRef.current
+    const range = savedRangeRef.current
+    el?.focus()
+    if (el && range) {
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+    }
+  }
+
+  const submitPanel = () => {
+    const url = panelUrl.trim()
+    if (!url || !panel) return
+    if (panel === 'link') {
+      closePanel()
+      restoreSelection()
+      document.execCommand('createLink', false, url)
+      handleInput()
       return
     }
+    const videoId = youtubeVideoId(url)
+    if (!videoId) {
+      setPanelError(t('notesEditor.invalidYoutubeUrl'))
+      return
+    }
+    closePanel()
     setUploadError('')
-    editorRef.current?.focus()
+    restoreSelection()
     document.execCommand(
       'insertHTML',
       false,
@@ -160,10 +201,11 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
         </button>
         <button
           type="button"
-          onClick={handleLink}
+          onClick={() => openPanel('link')}
           className={toolbarIconButtonClass}
           title={t('notesEditor.link')}
           aria-label={t('notesEditor.link')}
+          aria-expanded={panel === 'link'}
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -186,10 +228,11 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
         </button>
         <button
           type="button"
-          onClick={handleVideo}
+          onClick={() => openPanel('video')}
           className={toolbarIconButtonClass}
           title={t('notesEditor.video')}
           aria-label={t('notesEditor.video')}
+          aria-expanded={panel === 'video'}
         >
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="2" y="5" width="20" height="14" rx="3" ry="3" />
@@ -222,12 +265,61 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
           aria-hidden="true"
         />
       </div>
+      {panel && (
+        <div className="flex flex-col gap-2 border-b border-line bg-bg/60 px-3 py-2 sm:flex-row sm:items-center">
+          <label className="sr-only" htmlFor="notes-editor-panel-url">
+            {panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}
+          </label>
+          <input
+            ref={panelInputRef}
+            id="notes-editor-panel-url"
+            type="url"
+            inputMode="url"
+            value={panelUrl}
+            onChange={(e) => {
+              setPanelUrl(e.target.value)
+              setPanelError('')
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                submitPanel()
+              } else if (e.key === 'Escape') {
+                e.stopPropagation()
+                closePanel()
+              }
+            }}
+            placeholder={panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}
+            className="input min-w-0 flex-1 py-2"
+            aria-invalid={panelError ? true : undefined}
+          />
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={submitPanel} className="btn-primary px-4 py-2">
+              {t('notesEditor.insert')}
+            </button>
+            <button
+              type="button"
+              onClick={closePanel}
+              aria-label={t('notesEditor.close')}
+              title={t('notesEditor.close')}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-line/50 hover:text-ink dark:hover:bg-fill"
+            >
+              ×
+            </button>
+          </div>
+          {panelError && (
+            <p className="text-xs text-red-700 sm:basis-full dark:text-red-300" role="alert">
+              {panelError}
+            </p>
+          )}
+        </div>
+      )}
       <div
         ref={editorRef}
         contentEditable
         onInput={handleInput}
         data-placeholder={placeholder || t('notesEditor.placeholder')}
-        className="notes-content min-h-[120px] px-4 py-3 text-sm text-ink outline-none empty:before:text-muted empty:before:content-[attr(data-placeholder)]"
+        className="notes-content min-h-[120px] px-4 py-3 text-base text-ink outline-none empty:before:text-muted empty:before:content-[attr(data-placeholder)] md:text-sm"
         role="textbox"
         aria-multiline="true"
         aria-label={t('notesEditor.aria')}

@@ -73,7 +73,7 @@ export function NotificationsPage() {
   return (
     <PageShell skeleton="rows" isLoading={isLoading} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-[28px] font-bold md:text-[40px]">{t('notifications.title')}</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('notifications.title')}</h1>
         {unreadCount > 0 && (
           <button onClick={handleMarkAll} className="btn-outline">
             {t('notifications.markAllRead')}

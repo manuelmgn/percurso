@@ -402,7 +402,7 @@ export function ProjectPlacesSection({
                   onChange={(e) =>
                     setPrefs((prev) => ({ ...prev, groupBy: e.target.value as GroupByKey }))
                   }
-                  className="input w-auto py-1.5 pl-3 pr-8 text-xs font-medium"
+                  className="input w-auto py-1.5 pl-3 pr-8 text-base font-medium md:text-xs"
                 >
                   {availableGroups.map((opt) => (
                     <option key={opt.value} value={opt.value}>

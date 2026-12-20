@@ -111,9 +111,71 @@ export function AdminPage() {
     }
   }
 
+  const renderStatusBadge = (user: User) => (
+    <span
+      className={`rounded-full px-2 py-1 text-xs ${
+        user.is_active
+          ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-300'
+          : 'bg-line/40 text-muted dark:bg-fill'
+      }`}
+    >
+      {user.is_active ? t('admin.statusActive') : t('admin.statusInactive')}
+    </span>
+  )
+
+  const renderUserActions = (user: User) => (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => handleToggleActive(user)}
+        disabled={isBusy}
+        className="inline-flex h-9 items-center rounded-lg bg-line/40 px-3 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
+      >
+        {user.is_active ? t('admin.actionDeactivate') : t('admin.actionActivate')}
+      </button>
+      <button
+        type="button"
+        onClick={() => { setResetPasswordUser(user); setResetPasswordValue('') }}
+        disabled={isBusy}
+        className="inline-flex h-9 items-center rounded-lg bg-line/40 px-3 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
+      >
+        {t('admin.actionResetPassword')}
+      </button>
+      {deleteUserId === user.id ? (
+        <>
+          <button
+            type="button"
+            onClick={() => handleDelete(user)}
+            disabled={isBusy}
+            className="inline-flex h-9 items-center rounded-lg bg-red-600 px-3 text-xs font-medium text-white transition-colors hover:bg-red-700"
+          >
+            {t('admin.deleteConfirm', { username: user.username })}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteUserId(null)}
+            disabled={isBusy}
+            className="inline-flex h-9 items-center rounded-lg bg-line/40 px-3 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
+          >
+            {t('actions.cancel')}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setDeleteUserId(user.id)}
+          disabled={isBusy}
+          className="inline-flex h-9 items-center rounded-lg bg-red-100 px-3 text-xs font-medium text-red-700 transition-colors hover:bg-red-200 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
+        >
+          {t('admin.actionDelete')}
+        </button>
+      )}
+    </div>
+  )
+
   return (
     <PageShell skeleton="rows" isLoading={isLoading}>
-      <h2 className="font-display text-2xl font-bold">{t('admin.title')}</h2>
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('admin.title')}</h1>
       <ErrorBanner message={error || actionError} />
 
       <AlertBanner message={successNotice} variant="success" />
@@ -195,7 +257,7 @@ export function AdminPage() {
               aria-label={t('admin.passwordPlaceholder')}
               value={resetPasswordValue}
               onChange={(e) => setResetPasswordValue(e.target.value)}
-              className="input max-w-xs"
+              className="input w-full sm:max-w-xs"
               autoFocus
             />
             <button onClick={handleResetPassword} disabled={isBusy} className="btn-primary">
@@ -214,7 +276,24 @@ export function AdminPage() {
 
       <div className="card">
         <h3 className="mb-4 font-display text-lg font-semibold">{t('admin.userListTitle')}</h3>
-        <div className="overflow-x-auto">
+        {/* Mobile card list */}
+        <div className="space-y-3 md:hidden">
+          {users.map((user) => (
+            <div key={user.id} className="rounded-2xl border border-line bg-surface p-4">
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 truncate font-semibold text-ink">{user.username}</p>
+                {renderStatusBadge(user)}
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {user.role === 'admin' ? t('admin.roleAdmin') : t('admin.roleUser')}
+              </p>
+              <div className="mt-3">{renderUserActions(user)}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left">
@@ -229,61 +308,8 @@ export function AdminPage() {
                 <tr key={user.id} className="border-b border-line/50">
                   <td className="py-3">{user.username}</td>
                   <td className="py-3">{user.role === 'admin' ? t('admin.roleAdmin') : t('admin.roleUser')}</td>
-                  <td className="py-3">
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ${
-                        user.is_active
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-300'
-                          : 'bg-line/40 text-muted dark:bg-fill'
-                      }`}
-                    >
-                      {user.is_active ? t('admin.statusActive') : t('admin.statusInactive')}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => handleToggleActive(user)}
-                        disabled={isBusy}
-                        className="rounded-lg bg-line/40 px-3 py-1 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
-                      >
-                        {user.is_active ? t('admin.actionDeactivate') : t('admin.actionActivate')}
-                      </button>
-                      <button
-                        onClick={() => { setResetPasswordUser(user); setResetPasswordValue('') }}
-                        disabled={isBusy}
-                        className="rounded-lg bg-line/40 px-3 py-1 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
-                      >
-                        {t('admin.actionResetPassword')}
-                      </button>
-                      {deleteUserId === user.id ? (
-                        <>
-                          <button
-                            onClick={() => handleDelete(user)}
-                            disabled={isBusy}
-                            className="rounded-lg bg-red-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-red-700"
-                          >
-                            {t('admin.deleteConfirm', { username: user.username })}
-                          </button>
-                          <button
-                            onClick={() => setDeleteUserId(null)}
-                            disabled={isBusy}
-                            className="rounded-lg bg-line/40 px-3 py-1 text-xs font-medium transition-colors hover:bg-line/70 dark:hover:bg-fill"
-                          >
-                            {t('actions.cancel')}
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          onClick={() => setDeleteUserId(user.id)}
-                          disabled={isBusy}
-                          className="rounded-lg bg-red-100 px-3 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-200 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                        >
-                          {t('admin.actionDelete')}
-                        </button>
-                      )}
-                    </div>
-                  </td>
+                  <td className="py-3">{renderStatusBadge(user)}</td>
+                  <td className="py-3">{renderUserActions(user)}</td>
                 </tr>
               ))}
             </tbody>

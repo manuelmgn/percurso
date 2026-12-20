@@ -70,7 +70,7 @@ export function TripStopsEditor({ stops, onChange, startDate, endDate }: TripSto
     })
 
   const iconButton =
-    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-30'
+    'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink disabled:pointer-events-none disabled:opacity-30'
 
   return (
     <div className="space-y-3">
@@ -150,7 +150,7 @@ export function TripStopsEditor({ stops, onChange, startDate, endDate }: TripSto
                   </div>
 
                   {multiDay && (
-                    <div className="mt-2 pl-10">
+                    <div className="mt-2.5 sm:pl-10">
                       {collapsible && (
                         <button
                           type="button"

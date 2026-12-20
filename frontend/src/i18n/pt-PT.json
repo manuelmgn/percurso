@@ -580,5 +580,21 @@
   "placePicker.removeAria": "Remover {name}",
   "placePicker.searchError": "Erro ao pesquisar lugares",
   "placePicker.importError": "Erro ao adicionar lugar",
-  "milestone.projectCompleted": "Projeto \"{name}\" concluído! Parabéns!"
+  "milestone.projectCompleted": "Projeto \"{name}\" concluído! Parabéns!",
+  "sidebar.principal": "Principal",
+  "sidebar.explore": "Explorar",
+  "lightbox.swipeHint": "Desliza para mudar de fotografia",
+  "filters.results.one": "{count} resultado",
+  "filters.results.other": "{count} resultados",
+  "login.showPassword": "Mostrar palavra-passe",
+  "login.hidePassword": "Ocultar palavra-passe",
+  "notesEditor.linkLabel": "URL da hiperligação",
+  "notesEditor.videoLabel": "URL do vídeo do YouTube",
+  "notesEditor.insert": "Inserir",
+  "notesEditor.close": "Fechar painel",
+  "projects.kpiVisited": "Visitados",
+  "projects.kpiPending": "Pendentes",
+  "projects.kpiProgress": "Progresso",
+  "trip.coverHeroAlt": "Fotografia de capa da viagem {title}",
+  "dashboard.openTrip": "Abrir viagem"
 }

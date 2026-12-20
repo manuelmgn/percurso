@@ -445,7 +445,10 @@ export function ProjectDetailPage() {
     <PageShell skeleton="detail" isLoading={isLoading}>
       {!project ? (
         <>
-          <Link to="/projetos" className="text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
+          <Link
+            to="/projetos"
+            className="inline-flex items-center gap-2 rounded-pill bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-card dark:border dark:border-line"
+          >
             ← {t('projects.back')}
           </Link>
           <div className="card">
@@ -454,8 +457,11 @@ export function ProjectDetailPage() {
         </>
       ) : (
         <>
-      <div className="flex items-center justify-between">
-        <Link to="/projetos" className="text-sm font-medium text-primary-700 hover:underline dark:text-primary-300">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Link
+          to="/projetos"
+          className="inline-flex w-fit items-center gap-2 rounded-pill bg-surface px-4 py-2 text-[13px] font-semibold text-ink shadow-card dark:border dark:border-line"
+        >
           ← {t('projects.back')}
         </Link>
         <div className="flex flex-wrap gap-2">
@@ -505,7 +511,7 @@ export function ProjectDetailPage() {
 
       <div className="card">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="font-display text-2xl font-bold">{project.name}</h2>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
           {project.is_completed && (
             <span className="rounded-full bg-green-100 px-3 py-1 text-sm font-medium text-green-700 dark:bg-green-900/20 dark:text-green-300">
               {t('projects.completedBadge')}
@@ -527,9 +533,23 @@ export function ProjectDetailPage() {
         <div className="mt-4">
           {project.total_places > 0 ? (
             <>
+              <div className="mb-4 grid grid-cols-3 gap-2.5 tabular-nums sm:gap-4">
+                <div className="rounded-2xl bg-bg/80 p-3 text-center dark:bg-fill/40">
+                  <p className="font-display text-xl font-bold text-primary sm:text-2xl">{project.visited_places}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('projects.kpiVisited')}</p>
+                </div>
+                <div className="rounded-2xl bg-bg/80 p-3 text-center dark:bg-fill/40">
+                  <p className="font-display text-xl font-bold sm:text-2xl">{Math.max(0, project.total_places - project.visited_places)}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('projects.kpiPending')}</p>
+                </div>
+                <div className="rounded-2xl bg-bg/80 p-3 text-center dark:bg-fill/40">
+                  <p className="font-display text-xl font-bold sm:text-2xl">{Math.round(project.progress_percent)}%</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('projects.kpiProgress')}</p>
+                </div>
+              </div>
               <ProgressBar percent={project.progress_percent} label={t('projects.progress')} heightClass="h-3" roundedClass="rounded-full" fillClass="bg-primary-600" />
               <p className="mt-2 text-sm text-muted">
-                {t('projects.progressText', { visited: project.visited_places, total: project.total_places })} · {Math.round(project.progress_percent)}%
+                {t('projects.progressText', { visited: project.visited_places, total: project.total_places })}
               </p>
             </>
           ) : (
@@ -582,7 +602,7 @@ export function ProjectDetailPage() {
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
                 placeholder={t('bulkImport.placeholder')}
-                className="input font-mono text-sm"
+                className="input font-mono text-base md:text-sm"
                 disabled={isResolving || isImportingBulk}
                 aria-label={t('bulkImport.title')}
               />
@@ -603,7 +623,7 @@ export function ProjectDetailPage() {
                     setBulkConflicts(new Set())
                   }}
                   disabled={isResolving || isImportingBulk}
-                  className="input w-auto py-1 text-sm"
+                  className="input w-full py-1 text-base sm:w-auto md:text-sm"
                 >
                   <option value="">{t('bulkImport.typeMixed')}</option>
                   {PLACE_TYPES.map((type) => (

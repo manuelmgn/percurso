@@ -4,12 +4,14 @@ import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { getErrorMessage } from '@/hooks/useApiResource'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
+import { Eye, EyeOff } from 'lucide-react'
 
 export function LoginPage() {
   const { login } = useAuth()
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -32,7 +34,7 @@ export function LoginPage() {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4 dark:from-bg dark:to-surface"
+      className="flex min-h-dvh flex-col items-center justify-center bg-gradient-to-br from-primary-50 to-white p-4 dark:from-bg dark:to-surface"
     >
       <div className="mb-6 flex flex-col items-center gap-4 text-center">
         <div className="grid h-16 w-16 place-items-center rounded-3xl bg-primary-tint shadow-card dark:bg-primary/20">
@@ -65,15 +67,27 @@ export function LoginPage() {
 
           <div>
             <label htmlFor="login-password" className="mb-1 block text-sm font-medium">{t('login.password')}</label>
-            <input
-              id="login-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-            />
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input pr-12"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')}
+                aria-pressed={showPassword}
+                title={showPassword ? t('login.hidePassword') : t('login.showPassword')}
+                className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink"
+              >
+                {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+              </button>
+            </div>
           </div>
 
           <button

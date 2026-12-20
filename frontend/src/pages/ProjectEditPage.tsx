@@ -112,14 +112,14 @@ export function ProjectEditPage() {
           invite saving empty data over the existing project. Show just the error. */}
       {isEdit && error ? (
         <>
-          <h2 className="font-display text-2xl font-bold">{t('projectEdit.editTitle')}</h2>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('projectEdit.editTitle')}</h1>
           <ErrorBanner message={error} />
         </>
       ) : (
         <>
-      <h2 className="font-display text-2xl font-bold">{isEdit ? t('projectEdit.editTitle') : t('projectEdit.newTitle')}</h2>
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? t('projectEdit.editTitle') : t('projectEdit.newTitle')}</h1>
 
-      <div className="card max-w-2xl w-full">
+      <div className="card w-full max-w-3xl">
         <ErrorBanner className="mb-4" message={error} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -147,7 +147,7 @@ export function ProjectEditPage() {
             />
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
             <VisibilitySelect prefix="projectEdit" value={visibility} onChange={setVisibility} />
             {mixedTypes ? (
               <div>
@@ -182,7 +182,7 @@ export function ProjectEditPage() {
             />
           )}
 
-          <div>
+          <div className="border-t border-line pt-4">
             <label className="mb-1 block text-sm font-medium">{t('projectEdit.participantsLabel')}</label>
             <PillChecklist
               items={users.map((u) => ({ id: u.id, label: u.username }))}
@@ -192,11 +192,11 @@ export function ProjectEditPage() {
             />
           </div>
 
-          <div className="flex gap-2 pt-2">
-            <button type="submit" disabled={isSubmitting} className="btn-primary">
+          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row">
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
               {isSubmitting ? t('projectEdit.saving') : t('actions.save')}
             </button>
-            <button type="button" onClick={handleCancel} className="btn-outline">
+            <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto">
               {t('actions.cancel')}
             </button>
           </div>

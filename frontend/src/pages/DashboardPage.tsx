@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, PinIcon } from 'lucide-react'
+import { ArrowRight, PinIcon, Plus } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { api, ApiError } from '@/api'
 import { MapView, type MapMarker } from '@/components/MapView'
-import { RouteOverlay } from '@/components/map/RouteOverlay'
 import { TripCard } from '@/components/ui/TripCard'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { Header } from '@/components/Header'
@@ -39,8 +38,8 @@ function withPinsFirst<T extends { id: number; updated_at: string }>(
 
 function Stat({ value, label, className }: { value: number; label: string; className: string }) {
   return (
-    <div>
-      <p className={`font-display text-3xl font-bold ${className}`}>{value}</p>
+    <div className="rounded-2xl bg-bg/80 p-3 dark:bg-fill/40">
+      <p className={`font-display text-2xl font-bold tabular-nums sm:text-3xl ${className}`}>{value}</p>
       <p className="mt-1 text-[13px] text-muted">{label}</p>
     </div>
   )
@@ -129,7 +128,7 @@ export function DashboardPage() {
         onClick={() => togglePin(entityType, entityId)}
         aria-label={isPinned ? t('pinButton.unpinAria', { label }) : t('pinButton.pinAria', { label })}
         title={isPinned ? t('actions.unpin') : t('actions.pin')}
-        className={`absolute z-10 rounded-full bg-surface/90 p-1.5 shadow-card transition-all duration-200 ${positionClass} ${
+        className={`absolute z-10 grid h-9 w-9 place-items-center rounded-full bg-surface/90 shadow-card transition-all duration-200 ${positionClass} ${
           isPinned
             ? 'text-primary opacity-100'
             : 'text-muted opacity-0 hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100'
@@ -185,7 +184,13 @@ export function DashboardPage() {
 
   return (
     <PageShell skeleton="dashboard" isLoading={isLoading} className="space-y-8">
-      <Header />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <Header />
+        <Link to="/viagens/novo" className="btn-primary hidden shrink-0 sm:inline-flex">
+          <Plus size={16} aria-hidden="true" />
+          {t('trips.create')}
+        </Link>
+      </div>
       {/* Summary line and quick CTAs */}
       {isEmpty ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -218,22 +223,42 @@ export function DashboardPage() {
       {/* Hero map + yearly stats panel */}
       <section className="grid gap-6 lg:grid-cols-12">
         {hasMap && (
-          <div className="relative h-[300px] overflow-hidden rounded-card shadow-card md:h-[390px] lg:col-span-8 dark:border dark:border-line dark:shadow-none">
-            <MapView
-              height="100%"
-              markers={visitedMarkers}
-            />
-            <RouteOverlay className="pointer-events-none absolute inset-x-[8%] top-[18%] z-[500] w-[65%]" />
-            <Link
-              to="/lugares"
-              className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-pill bg-surface px-4 py-2 text-sm font-semibold text-primary shadow-pop"
-            >
-              {t('dashboard.viewPlaces')} <ArrowRight size={14} aria-hidden="true" />
-            </Link>
+          <>
+            <div className="relative isolate h-[260px] overflow-hidden rounded-card shadow-card md:h-[390px] lg:col-span-8 dark:border dark:border-line dark:shadow-none">
+              <MapView
+                height="100%"
+                markers={visitedMarkers}
+              />
+              <Link
+                to="/lugares"
+                className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-pill bg-surface px-4 py-2 text-sm font-semibold text-primary shadow-pop"
+              >
+                {t('dashboard.viewPlaces')} <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+              {nextTrip && (
+                <Link
+                  to={`/viagens/${nextTrip.id}`}
+                  className="absolute bottom-4 left-4 z-10 hidden w-[min(392px,90%)] rounded-2xl border border-line/60 bg-surface/95 p-3 shadow-pop backdrop-blur-md transition-shadow hover:shadow-card-hover md:block"
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-[1.5px] text-primary">
+                    {t('dashboard.nextTrip')}
+                  </p>
+                  <p className="mt-0.5 truncate font-display text-lg font-bold text-ink">
+                    {formatTripTitle(nextTrip, user)}
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-muted">
+                    {formatTripDateRange(nextTrip.start_date, nextTrip.end_date, user)} ·{' '}
+                    {t(nextTrip.place_count === 1 ? 'trip.placeCount.one' : 'trip.placeCount.other', { count: nextTrip.place_count })}
+                  </p>
+                </Link>
+              )}
+            </div>
+            {/* On phones the next-trip card sits below the map instead of
+                covering it. */}
             {nextTrip && (
               <Link
                 to={`/viagens/${nextTrip.id}`}
-                className="absolute bottom-4 left-4 z-10 w-[min(392px,90%)] rounded-2xl bg-surface p-3 shadow-pop transition-shadow hover:shadow-card-hover"
+                className="card block p-4 md:hidden"
               >
                 <p className="text-[11px] font-bold uppercase tracking-[1.5px] text-primary">
                   {t('dashboard.nextTrip')}
@@ -247,18 +272,18 @@ export function DashboardPage() {
                 </p>
               </Link>
             )}
-          </div>
+          </>
         )}
 
         <aside className={`flex flex-col gap-5 self-start ${hasMap ? 'lg:col-span-4' : 'lg:col-span-12'}`}>
           <div className="card flex flex-1 flex-col">
             <h2 className="font-display text-[22px] font-bold">{t('stats.yearInNumbers')}</h2>
-            <div className="mt-5 grid grid-cols-2 gap-5">
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
               <Stat value={stats?.summary.trip_count ?? trips.length} label={t('stats.trips')} className="text-primary" />
               <Stat value={stats?.summary.place_count ?? visitedPlaces.length} label={t('stats.places')} className="text-coral" />
               <Stat value={regionCount} label={t('stats.regions')} className="text-ink" />
-              <Stat value={stats?.summary.companion_count ?? 0} label={t('stats.companions')} className="text-plum" />
-              <Stat value={stats?.summary.active_projects ?? activeProjects} label={t('stats.activeProjects')} className="text-plum" />
+              <Stat value={stats?.summary.companion_count ?? 0} label={t('stats.companions')} className="text-plum dark:text-plum-tint" />
+              <Stat value={stats?.summary.active_projects ?? activeProjects} label={t('stats.activeProjects')} className="text-plum dark:text-plum-tint" />
               <Stat value={stats?.summary.completed_projects ?? completedProjectsCount} label={t('stats.completedProjects')} className="text-coral" />
             </div>
             {user?.yearly_trip_goal != null && (
@@ -345,7 +370,7 @@ export function DashboardPage() {
         {/* Conquistas recentes */}
         {recentHighlights.length > 0 && (
           <div className="card">
-            <h2 className="font-display text-base font-bold">{t('dashboard.recentHighlights')}</h2>
+            <h2 className="font-display text-[22px] font-bold">{t('dashboard.recentHighlights')}</h2>
             <ul className="timeline mt-5 space-y-5">
               {recentHighlights.map((item) => (
                 <li key={`${item.type}-${item.id}`} className="relative">

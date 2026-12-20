@@ -145,13 +145,13 @@ export function PlacePicker({ selected, onChange, hideSelected = false }: PlaceP
           {selected.map((place) => (
             <span
               key={place.id}
-              className="inline-flex items-center gap-1 rounded-full bg-primary-100 px-3 py-1 text-sm text-primary-800 dark:bg-primary-900/30 dark:text-primary-200"
+              className="inline-flex items-center gap-1 rounded-full bg-primary-100 py-1 pl-3 pr-1.5 text-sm text-primary-800 dark:bg-primary-900/30 dark:text-primary-200"
             >
               {place.name}
               <button
                 type="button"
                 onClick={() => remove(place.id)}
-                className="ml-1 rounded-full text-primary-600 hover:text-primary-900 dark:text-primary-300 dark:hover:text-primary-100"
+                className="ml-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-base leading-none text-primary-600 transition-colors hover:bg-primary-200/60 hover:text-primary-900 dark:text-primary-300 dark:hover:bg-primary-800/60 dark:hover:text-primary-100"
                 aria-label={t('placePicker.removeAria', { name: place.name })}
               >
                 ×

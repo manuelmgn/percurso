@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 
 /**
  * Dependency-free SVG charts (bar, donut, area) replacing the recharts
@@ -36,15 +36,43 @@ function useElementWidth<T extends HTMLElement>() {
 
 /** Floating hover tooltip, styled like the old recharts one but with the
  *  surface/line/ink tokens so it follows the theme automatically. */
-function ChartTooltip({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+function ChartTooltip({
+  x,
+  y,
+  width,
+  children,
+}: {
+  x: number
+  y: number
+  width: number
+  children: ReactNode
+}) {
+  // Clamp the bubble so it never clips past the left/right edge on phones.
+  const clampedX = Math.min(Math.max(x, 48), Math.max(48, width - 48))
   return (
     <div
       className="pointer-events-none absolute z-10 whitespace-nowrap rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-ink shadow-pop"
-      style={{ left: x, top: y, transform: 'translate(-50%, calc(-100% - 10px))' }}
+      style={{ left: clampedX, top: y, transform: 'translate(-50%, calc(-100% - 10px))' }}
     >
       {children}
     </div>
   )
+}
+
+/** Dismiss an active chart selection when tapping anywhere outside it. */
+function useOutsideDismiss(
+  ref: RefObject<HTMLElement | null>,
+  active: boolean,
+  clear: () => void,
+) {
+  useEffect(() => {
+    if (!active) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) clear()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [ref, active, clear])
 }
 
 interface HoverState {
@@ -69,6 +97,8 @@ export function BarChart({
   const [wrapRef, width] = useElementWidth<HTMLDivElement>()
   const gradId = useId()
   const [hover, setHover] = useState<HoverState | null>(null)
+  const clearHover = useCallback(() => setHover(null), [])
+  useOutsideDismiss(wrapRef, hover !== null, clearHover)
 
   const innerW = width - BAR_MARGIN.left - BAR_MARGIN.right
   const innerH = height - BAR_MARGIN.top - BAR_MARGIN.bottom
@@ -120,6 +150,7 @@ export function BarChart({
                 opacity={hover && hover.index !== i ? 0.55 : 1}
                 onMouseEnter={() => setHover({ index: i, x: x + barW / 2, y })}
                 onMouseLeave={() => setHover(null)}
+                onClick={() => setHover({ index: i, x: x + barW / 2, y })}
               />
             )
           })}
@@ -141,7 +172,7 @@ export function BarChart({
         </svg>
       )}
       {hover && (
-        <ChartTooltip x={hover.x} y={hover.y}>
+        <ChartTooltip x={hover.x} y={hover.y} width={width}>
           {data[hover.index].label}: {data[hover.index].value}
         </ChartTooltip>
       )}
@@ -160,13 +191,16 @@ const DONUT_PAD_DEG = 2
 
 export function DonutChart({ data, label }: { data: ChartDatum[]; label?: string }) {
   const [hover, setHover] = useState<number | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const clearHover = useCallback(() => setHover(null), [])
+  useOutsideDismiss(rootRef, hover !== null, clearHover)
   const total = data.reduce((sum, d) => d.value + sum, 0)
   const C = 2 * Math.PI * DONUT_R
   const pad = (DONUT_PAD_DEG / 360) * C
   let acc = 0
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-6">
+    <div ref={rootRef} className="flex flex-wrap items-center justify-center gap-6">
       <div className="relative">
         <svg width={DONUT_R * 2 + DONUT_STROKE} height={DONUT_R * 2 + DONUT_STROKE} role="img" aria-label={label}>
           <g transform={`translate(${(DONUT_R * 2 + DONUT_STROKE) / 2}, ${(DONUT_R * 2 + DONUT_STROKE) / 2}) rotate(-90)`}>
@@ -188,6 +222,8 @@ export function DonutChart({ data, label }: { data: ChartDatum[]; label?: string
                     opacity={hover !== null && hover !== i ? 0.55 : 1}
                     onMouseEnter={() => setHover(i)}
                     onMouseLeave={() => setHover(null)}
+                    onClick={() => setHover(i)}
+                    className="cursor-pointer"
                   >
                     {d.title && <title>{d.title}</title>}
                   </circle>
@@ -203,10 +239,11 @@ export function DonutChart({ data, label }: { data: ChartDatum[]; label?: string
         {data.map((d, i) => (
           <li
             key={d.label}
-            className="flex items-center gap-2"
             title={d.title}
             onMouseEnter={() => setHover(i)}
             onMouseLeave={() => setHover(null)}
+            onClick={() => setHover(i)}
+            className="flex cursor-pointer items-center gap-2"
           >
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -250,6 +287,8 @@ export function AreaChart({
   const [wrapRef, width] = useElementWidth<HTMLDivElement>()
   const gradId = useId()
   const [hover, setHover] = useState<HoverState | null>(null)
+  const clearHover = useCallback(() => setHover(null), [])
+  useOutsideDismiss(wrapRef, hover !== null, clearHover)
 
   const innerW = width - AREA_MARGIN.left - AREA_MARGIN.right
   const innerH = height - AREA_MARGIN.top - AREA_MARGIN.bottom
@@ -338,11 +377,12 @@ export function AreaChart({
             fill="transparent"
             onMouseMove={onMove}
             onMouseLeave={() => setHover(null)}
+            onClick={onMove}
           />
         </svg>
       )}
       {hover && (
-        <ChartTooltip x={hover.x} y={hover.y}>
+        <ChartTooltip x={hover.x} y={hover.y} width={width}>
           {data[hover.index].label}: {data[hover.index].value}
         </ChartTooltip>
       )}

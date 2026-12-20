@@ -87,14 +87,14 @@ export function StatsPage() {
     <PageShell skeleton="stats" isLoading={isLoading}>
       {!stats ? (
         <>
-          <h1 className="font-display text-[28px] font-bold tracking-tight md:text-[40px]">{t('stats.title')}</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('stats.title')}</h1>
           <div className="card">
             <p className="text-red-700 dark:text-red-300">{error || t('stats.loadError')}</p>
           </div>
         </>
       ) : (
         <>
-      <h1 className="font-display text-[28px] font-bold tracking-tight md:text-[40px]">{t('stats.title')}</h1>
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('stats.title')}</h1>
 
       {/* KPI row */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">

@@ -87,7 +87,7 @@ export function ImmichAlbumPickerModal({
       role="dialog"
       aria-modal="true"
       aria-label={t('trip.immichPickerTitle')}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm focus:outline-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm focus:outline-none"
       onClick={onClose}
     >
       <div
@@ -449,6 +449,7 @@ export function ImmichGallery({ trip, onTripUpdate }: ImmichGalleryProps) {
                     className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] dark:brightness-[0.85]"
                   />
                 </button>
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-14 rounded-t-2xl bg-gradient-to-b from-black/35 to-transparent" aria-hidden="true" />
                 {coverImmichAssetId === asset.id &&
                   (canEditTrip ? (
                     <button
@@ -456,16 +457,16 @@ export function ImmichGallery({ trip, onTripUpdate }: ImmichGalleryProps) {
                       disabled={isUpdatingCover}
                       aria-label={t('trip.clearCover')}
                       title={t('trip.coverPhoto')}
-                      className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-primary text-white shadow-pop"
+                      className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-primary text-white shadow-pop"
                     >
-                      <Star size={14} fill="currentColor" aria-hidden="true" />
+                      <Star size={15} fill="currentColor" aria-hidden="true" />
                     </button>
                   ) : (
                     <span
-                      className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-primary text-white shadow-pop"
+                      className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-primary text-white shadow-pop"
                       title={t('trip.coverPhoto')}
                     >
-                      <Star size={14} fill="currentColor" aria-hidden="true" />
+                      <Star size={15} fill="currentColor" aria-hidden="true" />
                     </span>
                   ))}
                 {canEditTrip && coverImmichAssetId !== asset.id && (
@@ -473,9 +474,10 @@ export function ImmichGallery({ trip, onTripUpdate }: ImmichGalleryProps) {
                     onClick={() => handleSetCover(asset.id)}
                     disabled={isUpdatingCover}
                     aria-label={t('trip.setAsCover')}
-                    className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-ink/60 text-white opacity-0 shadow-pop transition-opacity hover:bg-primary group-hover:opacity-100 focus:opacity-100"
+                    title={t('trip.setAsCover')}
+                    className="absolute left-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/65 text-white opacity-100 shadow-pop backdrop-blur-sm transition-opacity hover:bg-primary focus:opacity-100 disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
                   >
-                    <Star size={14} aria-hidden="true" />
+                    <Star size={15} aria-hidden="true" />
                   </button>
                 )}
               </div>

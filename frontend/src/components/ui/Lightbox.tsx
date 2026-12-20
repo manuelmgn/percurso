@@ -18,6 +18,8 @@ const MIN_ZOOM = 1
 const MAX_ZOOM = 4
 /** Double-click toggles between this level and fit-to-view. */
 const TOGGLE_ZOOM = 2.5
+const SWIPE_MIN_X = 50
+const SWIPE_MAX_Y = 70
 
 interface LightboxProps<T extends LightboxPhoto = LightboxPhoto> {
   photos: T[]
@@ -44,6 +46,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
   const [zoom, setZoom] = useState(MIN_ZOOM)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; baseX: number; baseY: number } | null>(null)
+  const swipeRef = useRef<{ pointerId: number; startX: number; startY: number } | null>(null)
 
   const photo = photos[index]
 
@@ -64,8 +67,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
     [photos.length, resetView]
   )
 
-  // Scroll lock and keyboard handling live in useModalA11y (shared with the
-  // settings modal); the arrow-key navigation stays here.
+  // Keyboard handling lives in useModalA11y (Esc); arrow navigation stays here.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       // Never steal arrow keys from text fields: caption drafts would be
@@ -107,16 +109,23 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
     }
   }, [])
 
-  // Pointer-event panning covers mouse drag and single-finger touch drag
-  // alike; pinch zooming is intentionally not implemented (no libraries).
+  // Pointer events cover mouse drag and single-finger touch: panning while
+  // zoomed in, horizontal swipe to change photo while at fit-to-view.
   const onPointerDown = (e: React.PointerEvent) => {
-    if (zoom <= MIN_ZOOM) return
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      baseX: pan.x,
-      baseY: pan.y,
+    if (zoom > MIN_ZOOM) {
+      dragRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        baseX: pan.x,
+        baseY: pan.y,
+      }
+    } else {
+      swipeRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+      }
     }
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -129,6 +138,17 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
 
   const onPointerUp = (e: React.PointerEvent) => {
     if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null
+    const swipe = swipeRef.current
+    if (swipe && swipe.pointerId === e.pointerId) {
+      swipeRef.current = null
+      if (photos.length > 1 && zoom === MIN_ZOOM) {
+        const dx = e.clientX - swipe.startX
+        const dy = e.clientY - swipe.startY
+        if (Math.abs(dx) >= SWIPE_MIN_X && Math.abs(dy) <= SWIPE_MAX_Y) {
+          goTo(dx < 0 ? index + 1 : index - 1)
+        }
+      }
+    }
   }
 
   // Double-click zooms in; a second double-click (or the wheel back to 1x)
@@ -159,37 +179,53 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
 
   if (!photo) return null
 
+  const navButton =
+    'grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30'
+
   return (
     <div
       ref={containerRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex flex-col bg-ink/90 backdrop-blur-sm focus:outline-none"
+      className="fixed inset-0 z-50 flex flex-col bg-black/95 focus:outline-none"
       role="dialog"
       aria-modal="true"
       aria-label={t('lightbox.title')}
       onClick={onClose}
     >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={t('lightbox.close')}
-        className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+      {/* Top bar: counter + close, clear of the status bar notch. */}
+      <div
+        className="relative z-10 flex items-center justify-between gap-3 px-4 pb-2"
+        style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
       >
-        <X size={20} aria-hidden="true" />
-      </button>
+        <span className="text-sm tabular-nums text-white/70">
+          {index + 1} / {photos.length}
+          {zoom > MIN_ZOOM && ` · ${Math.round(zoom * 100)}%`}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('lightbox.close')}
+          className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+        >
+          <X size={22} aria-hidden="true" />
+        </button>
+      </div>
 
-      <div className="flex flex-1 items-center justify-center gap-2 p-4" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="flex min-h-0 flex-1 items-center justify-center gap-2 px-2 sm:px-4"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           onClick={() => goTo(index - 1)}
           disabled={photos.length < 2}
           aria-label={t('lightbox.previous')}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30"
+          className={`${navButton} hidden sm:grid`}
         >
-          <ChevronLeft size={20} aria-hidden="true" />
+          <ChevronLeft size={22} aria-hidden="true" />
         </button>
 
-        <figure ref={figureRef} className="flex max-h-full min-w-0 flex-col items-center overflow-hidden">
+        <figure ref={figureRef} className="flex max-h-full w-full min-w-0 flex-col items-center overflow-hidden sm:w-auto">
           <img
             src={photo.url}
             alt={photo.caption ?? t('lightbox.title')}
@@ -203,12 +239,13 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className={`max-h-[75vh] w-auto max-w-full rounded-2xl object-contain shadow-pop transition-transform duration-200 ${
+            draggable={false}
+            className={`max-h-[68vh] w-full touch-none select-none rounded-2xl object-contain shadow-pop transition-transform duration-200 sm:max-h-[72vh] sm:w-auto sm:max-w-full ${
               zoom > MIN_ZOOM ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
             }`}
             style={{ transform: `scale(${zoom}) translate(${pan.x / zoom}px, ${pan.y / zoom}px)` }}
           />
-          <figcaption className="mt-3 max-w-lg text-center">
+          <figcaption className="mt-3 max-w-lg px-2 text-center">
             {editing ? (
               <div className="flex items-center gap-2">
                 <input
@@ -230,14 +267,14 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                   }}
                   placeholder={t('lightbox.captionPlaceholder')}
                   maxLength={512}
-                  className="w-64 max-w-full rounded-pill bg-white/10 px-4 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="w-64 max-w-full rounded-pill bg-white/10 px-4 py-2 text-base text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-primary sm:text-sm"
                 />
                 <button
                   type="button"
                   onClick={saveCaption}
                   disabled={isSaving}
                   aria-label={t('actions.save')}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-white transition-opacity disabled:opacity-50"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-white transition-opacity disabled:opacity-50"
                 >
                   <Check size={16} aria-hidden="true" />
                 </button>
@@ -246,7 +283,7 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                   onClick={() => setEditing(false)}
                   disabled={isSaving}
                   aria-label={t('actions.cancel')}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -259,9 +296,9 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                     type="button"
                     onClick={startEditing}
                     aria-label={t('lightbox.editCaption')}
-                    className="grid h-7 w-7 place-items-center rounded-full bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white"
                   >
-                    <Pencil size={13} aria-hidden="true" />
+                    <Pencil size={15} aria-hidden="true" />
                   </button>
                 )}
               </span>
@@ -275,10 +312,11 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
                   : ''}
               </span>
             )}
-            <span className="mt-1 block text-xs text-white/50">
-              {index + 1} / {photos.length}
-              {zoom > MIN_ZOOM && ` · ${Math.round(zoom * 100)}%`}
-            </span>
+            {photos.length > 1 && (
+              <span className="mt-1 block text-[11px] text-white/40 sm:hidden">
+                {t('lightbox.swipeHint')}
+              </span>
+            )}
           </figcaption>
         </figure>
 
@@ -287,11 +325,37 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
           onClick={() => goTo(index + 1)}
           disabled={photos.length < 2}
           aria-label={t('lightbox.next')}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 disabled:opacity-30"
+          className={`${navButton} hidden sm:grid`}
         >
-          <ChevronRight size={20} aria-hidden="true" />
+          <ChevronRight size={22} aria-hidden="true" />
         </button>
       </div>
+
+      {/* Mobile bottom navigation (the side arrows are hidden below sm). */}
+      {photos.length > 1 && (
+        <div
+          className="flex items-center justify-center gap-6 px-4 pt-3 sm:hidden"
+          style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => goTo(index - 1)}
+            aria-label={t('lightbox.previous')}
+            className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+          >
+            <ChevronLeft size={22} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => goTo(index + 1)}
+            aria-label={t('lightbox.next')}
+            className="grid h-12 w-12 place-items-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+          >
+            <ChevronRight size={22} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

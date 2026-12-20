@@ -126,7 +126,7 @@ export function TripLinks({ trip }: TripLinksProps) {
                     onClick={() => handleRemove(link)}
                     disabled={isSaving}
                     aria-label={t('trip.removeLink')}
-                    className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:bg-red-600/10 hover:text-red-600 focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted opacity-100 transition-opacity hover:bg-red-600/10 hover:text-red-600 focus:opacity-100 group-focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 size={13} aria-hidden="true" />
                   </button>
@@ -140,7 +140,7 @@ export function TripLinks({ trip }: TripLinksProps) {
       {error && <p className="mt-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
 
       {canEditTrip && links.length < MAX_LINKS && (
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input
             type="url"
             value={draft}
@@ -161,7 +161,7 @@ export function TripLinks({ trip }: TripLinksProps) {
           <button
             onClick={() => handleAdd()}
             disabled={isSaving || !draft.trim()}
-            className="btn-outline inline-flex shrink-0 items-center gap-2"
+            className="btn-outline shrink-0"
           >
             {isSaving ? (
               <Loader2 size={14} className="animate-spin" aria-hidden="true" />

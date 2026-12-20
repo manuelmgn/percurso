@@ -370,14 +370,14 @@ export function TripEditPage() {
           invite saving empty data over the existing trip. Show just the error. */}
       {isEdit && error ? (
         <>
-          <h2 className="font-display text-2xl font-bold">{t('tripEdit.editTitle')}</h2>
+          <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('tripEdit.editTitle')}</h1>
           <ErrorBanner message={error} />
         </>
       ) : (
         <>
-      <h2 className="font-display text-2xl font-bold">{isEdit ? t('tripEdit.editTitle') : t('tripEdit.newTitle')}</h2>
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? t('tripEdit.editTitle') : t('tripEdit.newTitle')}</h1>
 
-      <div className="card max-w-2xl w-full">
+      <div className="card w-full max-w-3xl">
         <ErrorBanner className="mb-4" message={error} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -415,12 +415,12 @@ export function TripEditPage() {
             </div>
           </div>
 
-          <div>
+          <div className="border-t border-line pt-4">
             <label className="mb-1 block text-sm font-medium">{t('tripEdit.placesLabel')}</label>
             <TripStopsEditor stops={places} onChange={setPlaces} startDate={startDate} endDate={endDate} />
           </div>
 
-          <div>
+          <div className="border-t border-line pt-4">
             <label className="mb-1 block text-sm font-medium">{t('tripEdit.projectsLabel')}</label>
             {projects.length === 0 ? (
               <p className="text-sm text-muted">{t('tripEdit.noProjectsAvailable')}</p>
@@ -434,7 +434,7 @@ export function TripEditPage() {
             )}
           </div>
 
-          <div>
+          <div className="border-t border-line pt-4">
             <label className="mb-1 block text-sm font-medium" htmlFor={isEdit ? undefined : 'notes'}>{t('tripEdit.notesLabel')}</label>
             {isEdit ? (
               <NotesEditor value={notes} onChange={setNotes} />
@@ -445,12 +445,12 @@ export function TripEditPage() {
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={t('notesEditor.placeholder')}
                 rows={5}
-                className="w-full min-h-[120px] resize-y rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink placeholder:text-muted transition-colors focus:border-primary/50 focus:ring-4 focus:ring-primary/10 focus:outline-none"
+                className="w-full min-h-[120px] resize-y rounded-2xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-muted transition-colors focus:border-primary/50 focus:ring-4 focus:ring-primary/10 focus:outline-none md:text-sm"
               />
             )}
           </div>
 
-          <div>
+          <div className="border-t border-line pt-4">
             <label className="mb-1 block text-sm font-medium" htmlFor="companions">{t('tripEdit.companionsLabel')}</label>
             <div className="relative">
               <div
@@ -467,13 +467,13 @@ export function TripEditPage() {
                 {companions.map((u) => (
                   <span
                     key={`user-${u.id}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-100 py-1 pl-3 pr-1.5 text-sm text-primary-800 dark:border-primary/40 dark:bg-primary-900/30 dark:text-primary-200"
+                    className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary-100 py-1 pl-3 pr-1 text-sm text-primary-800 dark:border-primary/40 dark:bg-primary-900/30 dark:text-primary-200"
                   >
                     @{u.username}
                     <button
                       type="button"
                       onClick={() => setParticipantIds((prev) => prev.filter((x) => x !== u.id))}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-primary-700/70 transition-colors hover:bg-primary-100 hover:text-primary-900 dark:text-primary-300/70 dark:hover:bg-primary-900/50 dark:hover:text-primary-100"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-base leading-none text-primary-700/70 transition-colors hover:bg-primary-100 hover:text-primary-900 dark:text-primary-300/70 dark:hover:bg-primary-900/50 dark:hover:text-primary-100"
                       aria-label={t('tripEdit.removeCompanion', { name: `@${u.username}` })}
                     >
                       ×
@@ -483,13 +483,13 @@ export function TripEditPage() {
                 {otherCompanions.map((name) => (
                   <span
                     key={`other-${name.toLowerCase()}`}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-fill py-1 pl-3 pr-1.5 text-sm text-ink"
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-fill py-1 pl-3 pr-1 text-sm text-ink"
                   >
                     {name}
                     <button
                       type="button"
                       onClick={() => setOtherCompanions((prev) => prev.filter((x) => x !== name))}
-                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-muted transition-colors hover:bg-line hover:text-ink"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-base leading-none text-muted transition-colors hover:bg-line hover:text-ink"
                       aria-label={t('tripEdit.removeCompanion', { name })}
                     >
                       ×
@@ -499,7 +499,7 @@ export function TripEditPage() {
                 <input
                   id="companions"
                   type="text"
-                  className="min-w-[10rem] flex-1 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-muted"
+                  className="min-w-[10rem] flex-1 bg-transparent py-1 text-base text-ink outline-none placeholder:text-muted md:text-sm"
                   value={companionInput}
                   onFocus={() => setCompanionsOpen(true)}
                   onChange={(e) => {
@@ -596,6 +596,7 @@ export function TripEditPage() {
             <p className="mt-1 text-xs text-muted">{t('tripEdit.companionsHint')}</p>
           </div>
 
+          <div className="border-t border-line pt-4">
           <TripCreateExtras
             trip={isEdit ? loadedTrip : null}
             onTripUpdate={isEdit ? setLoadedTrip : undefined}
@@ -611,23 +612,26 @@ export function TripEditPage() {
             immichAlbum={selectedImmichAlbum}
             onImmichAlbumChange={setSelectedImmichAlbum}
           />
+          </div>
 
-          <VisibilitySelect prefix="tripEdit" value={visibility} onChange={setVisibility} />
+          <div className="border-t border-line pt-4 space-y-4">
+            <VisibilitySelect prefix="tripEdit" value={visibility} onChange={setVisibility} />
 
-          {visibility === 'specific' && (
-            <VisibleUsersField
-              prefix="tripEdit"
-              users={users}
-              selectedIds={visibleUserIds}
-              onToggle={(uid) => setVisibleUserIds((prev) => toggleId(prev, uid))}
-            />
-          )}
+            {visibility === 'specific' && (
+              <VisibleUsersField
+                prefix="tripEdit"
+                users={users}
+                selectedIds={visibleUserIds}
+                onToggle={(uid) => setVisibleUserIds((prev) => toggleId(prev, uid))}
+              />
+            )}
+          </div>
 
-          <div className="flex gap-2 pt-2">
-            <button type="submit" disabled={isSubmitting} className="btn-primary">
+          <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row">
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
               {isSubmitting ? t('tripEdit.saving') : t('actions.save')}
             </button>
-            <button type="button" onClick={handleCancel} className="btn-outline">
+            <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto">
               {t('actions.cancel')}
             </button>
           </div>

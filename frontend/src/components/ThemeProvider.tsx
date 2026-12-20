@@ -36,6 +36,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('theme', theme)
   }, [theme])
 
+  // Keep the browser chrome (mobile status bar) in sync with the active theme.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]:not([media])')
+    if (meta) {
+      meta.setAttribute('content', resolvedTheme === 'dark' ? '#191512' : '#FAF7F2')
+    } else {
+      const created = document.createElement('meta')
+      created.setAttribute('name', 'theme-color')
+      created.setAttribute('content', resolvedTheme === 'dark' ? '#191512' : '#FAF7F2')
+      document.head.appendChild(created)
+    }
+  }, [resolvedTheme])
+
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const handler = () => {

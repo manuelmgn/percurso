@@ -12,7 +12,7 @@ import { AlertBanner } from '@/components/ui/ErrorBanner'
 import { formatDate, formatDateTime, entityDetailPath } from '@/utils/format'
 import { isPushEnabled, subscribePush, unsubscribePush } from '@/utils/push'
 import type { ActivityItem, ImmichStatus, ThemePreference } from '@/types'
-import { Sun, Moon, Monitor, CircleUser, ArrowRight, Camera, HardDrive, LogOut, Trash2 } from 'lucide-react'
+import { Sun, Moon, Monitor, CircleUser, ArrowRight, Camera, HardDrive, LogOut, Trash2, Eye, EyeOff } from 'lucide-react'
 
 const activityActionKeys: Record<ActivityItem['action'], string> = {
   created: 'dashboard.activityCreated',
@@ -80,7 +80,7 @@ function DeleteAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       role="presentation"
       onClick={onClose}
     >
@@ -200,6 +200,8 @@ export function SettingsPage() {
   // Account - Password
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
   const [passwordMessage, flashPasswordMessage, clearPasswordMessage] = useFlashMessage()
   const [passwordError, setPasswordError] = useState('')
   const [isChangingPassword, setIsChangingPassword] = useState(false)
@@ -461,27 +463,31 @@ export function SettingsPage() {
                 onClick={() => avatarInputRef.current?.click()}
                 disabled={isUploadingAvatar}
                 aria-label={t('settings.avatarAria')}
-                className="relative block h-28 w-28 overflow-hidden rounded-full shadow-md ring-2 ring-primary/20 transition-transform duration-200 focus:outline-none focus:ring-2 focus:ring-primary group-hover:scale-102"
+                className="relative block h-28 w-28 rounded-full shadow-md ring-2 ring-primary/20 transition-transform duration-200 focus:outline-none focus:ring-2 focus:ring-primary group-hover:scale-[1.02]"
               >
                 {user?.avatar_url ? (
                   <img
                     src={user.avatar_url}
                     alt={user.username}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full rounded-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-primary-100 font-display text-4xl font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                  <div className="flex h-full w-full items-center justify-center rounded-full bg-primary-100 font-display text-4xl font-bold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
                     {user?.username ? user.username.charAt(0).toUpperCase() : 'U'}
                   </div>
                 )}
 
-                {/* Overlay shown on hover */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 p-2 text-white opacity-0 backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100">
+                {/* Overlay shown on hover (desktop); the camera badge below is
+                    always visible so touch users know the photo is editable. */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/60 p-2 text-white opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
                   <Camera size={24} />
                   <span className="mt-1 text-xs font-semibold">
                     {isUploadingAvatar ? t('profile.avatarUploading') : t('settings.changePhoto')}
                   </span>
                 </div>
+                <span className="absolute -bottom-0.5 -right-0.5 grid h-9 w-9 place-items-center rounded-full border-2 border-surface bg-primary text-white shadow-pop">
+                  <Camera size={15} aria-hidden="true" />
+                </span>
               </button>
             </div>
 
@@ -507,7 +513,7 @@ export function SettingsPage() {
               <AlertBanner small className="mb-2" message={usernameMessage} variant="success" />
               <AlertBanner small className="mb-2" message={usernameError} />
 
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   id="settings-username"
                   type="text"
@@ -522,7 +528,7 @@ export function SettingsPage() {
                 <button
                   type="submit"
                   disabled={isSavingUsername || usernameInput.trim().toLowerCase() === user?.username}
-                  className="btn-primary shrink-0"
+                  className="btn-primary w-full shrink-0 sm:w-auto"
                 >
                   {isSavingUsername ? t('settings.saving') : t('actions.save')}
                 </button>
@@ -760,7 +766,7 @@ export function SettingsPage() {
               {activities.map((activity) => {
                 const path = activityEntityPath(activity)
                 return (
-                  <li key={activity.id} className="flex items-baseline justify-between gap-3 text-sm">
+                  <li key={activity.id} className="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
                     <p className="text-ink">
                       <span className="font-medium text-ink">
                         {activity.user_username}
@@ -777,7 +783,7 @@ export function SettingsPage() {
                         <span className="font-medium">{activity.entity_name}</span>
                       )}
                     </p>
-                    <span className="shrink-0 text-xs text-muted">
+                    <span className="text-xs text-muted sm:shrink-0">
                       {formatDateTime(activity.created_at, user)}
                     </span>
                   </li>
@@ -810,30 +816,54 @@ export function SettingsPage() {
                   <label htmlFor="settings-current-password" className="mb-1 block text-sm font-medium text-ink">
                     {t('profile.currentPassword')}
                   </label>
-                  <input
-                    id="settings-current-password"
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="input"
-                  />
+                  <div className="relative">
+                    <input
+                      id="settings-current-password"
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="input pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword((v) => !v)}
+                      aria-label={showCurrentPassword ? t('login.hidePassword') : t('login.showPassword')}
+                      aria-pressed={showCurrentPassword}
+                      title={showCurrentPassword ? t('login.hidePassword') : t('login.showPassword')}
+                      className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink"
+                    >
+                      {showCurrentPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label htmlFor="settings-new-password" className="mb-1 block text-sm font-medium text-ink">
                     {t('profile.newPassword')}
                   </label>
-                  <input
-                    id="settings-new-password"
-                    type="password"
-                    required
-                    minLength={8}
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="input"
-                  />
+                  <div className="relative">
+                    <input
+                      id="settings-new-password"
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="input pr-12"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      aria-label={showNewPassword ? t('login.hidePassword') : t('login.showPassword')}
+                      aria-pressed={showNewPassword}
+                      title={showNewPassword ? t('login.hidePassword') : t('login.showPassword')}
+                      className="absolute right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-fill hover:text-ink"
+                    >
+                      {showNewPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 

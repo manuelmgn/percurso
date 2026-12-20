@@ -14,7 +14,7 @@ export function Layout() {
   // part of the page instead of snapping in/out above AnimatedOutlet.
   return (
     <UnreadCountProvider>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-dvh">
         <a href="#main-content" className="skip-link">{t('skipToContent')}</a>
 
         <Sidebar />
@@ -25,7 +25,7 @@ export function Layout() {
           <main
             id="main-content"
             tabIndex={-1}
-            className="flex-1 px-4 pb-32 pt-6 focus:outline-none focus-visible:ring-0 md:px-8 md:pt-8 lg:pb-10"
+            className="flex-1 px-4 pb-28 pt-6 focus:outline-none focus-visible:ring-0 md:px-8 md:pt-8 md:pb-10"
           >
             <div className="mx-auto max-w-[1120px]">
               <AnimatedOutlet />

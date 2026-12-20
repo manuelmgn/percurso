@@ -9,7 +9,7 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
 import { visibilityLabelKey } from '@/utils/format'
 import type { ProjectListItem } from '@/types'
-import { CircleCheck } from 'lucide-react'
+import { CircleCheck, Search } from 'lucide-react'
 
 type ProjectSort = 'recent' | 'alpha' | 'progress'
 
@@ -50,10 +50,16 @@ export function ProjectsPage() {
     })
   }, [projects, filters])
 
+  const hasActiveFilters = filters.query.trim() !== ''
+  const resultCount = t(
+    visibleProjects.length === 1 ? 'filters.results.one' : 'filters.results.other',
+    { count: visibleProjects.length },
+  )
+
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-2xl font-bold">{t('projects.title')}</h2>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('projects.title')}</h1>
         <Link to="/projetos/novo" className="btn-primary">
           {t('projects.create')}
         </Link>
@@ -79,14 +85,21 @@ export function ProjectsPage() {
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="projects-search">
                 {t('projects.searchLabel')}
               </label>
-              <input
-                id="projects-search"
-                type="search"
-                value={filters.query}
-                onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
-                placeholder={t('projects.searchPlaceholder')}
-                className="input"
-              />
+              <div className="relative">
+                <Search
+                  size={16}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="projects-search"
+                  type="search"
+                  value={filters.query}
+                  onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
+                  placeholder={t('projects.searchPlaceholder')}
+                  className="input pl-10"
+                />
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="projects-sort">
@@ -104,6 +117,19 @@ export function ProjectsPage() {
               </select>
             </div>
           </div>
+
+          {hasActiveFilters && visibleProjects.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs tabular-nums text-muted">{resultCount}</span>
+              <button
+                type="button"
+                onClick={() => setFilters(DEFAULT_FILTERS)}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                {t('actions.clearFilters')}
+              </button>
+            </div>
+          )}
 
           {visibleProjects.length === 0 ? (
             <div className="card py-8 text-center">
