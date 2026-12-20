@@ -112,6 +112,13 @@ export function Lightbox<T extends LightboxPhoto = LightboxPhoto>({
   // Pointer events cover mouse drag and single-finger touch: panning while
   // zoomed in, horizontal swipe to change photo while at fit-to-view.
   const onPointerDown = (e: React.PointerEvent) => {
+    // Ignore secondary fingers: on touch screens a second finger means a
+    // pinch attempt, which must not register as a pan or a photo swipe.
+    if (!e.isPrimary) {
+      dragRef.current = null
+      swipeRef.current = null
+      return
+    }
     if (zoom > MIN_ZOOM) {
       dragRef.current = {
         pointerId: e.pointerId,

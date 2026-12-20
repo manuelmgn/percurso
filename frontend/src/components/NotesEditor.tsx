@@ -88,6 +88,12 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
     }
   }
 
+  // Escape or the close button: drop the panel and return to the editor.
+  const dismissPanel = () => {
+    closePanel()
+    restoreSelection()
+  }
+
   const submitPanel = () => {
     const url = panelUrl.trim()
     if (!url || !panel) return
@@ -267,12 +273,9 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
       </div>
       {panel && (
         <div className="flex flex-col gap-2 border-b border-line bg-bg/60 px-3 py-2 sm:flex-row sm:items-center">
-          <label className="sr-only" htmlFor="notes-editor-panel-url">
-            {panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}
-          </label>
           <input
             ref={panelInputRef}
-            id="notes-editor-panel-url"
+            aria-label={panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}
             type="url"
             inputMode="url"
             value={panelUrl}
@@ -286,7 +289,7 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
                 submitPanel()
               } else if (e.key === 'Escape') {
                 e.stopPropagation()
-                closePanel()
+                dismissPanel()
               }
             }}
             placeholder={panel === 'link' ? t('notesEditor.linkLabel') : t('notesEditor.videoLabel')}
@@ -299,7 +302,7 @@ export function NotesEditor({ value, onChange, placeholder }: NotesEditorProps) 
             </button>
             <button
               type="button"
-              onClick={closePanel}
+              onClick={dismissPanel}
               aria-label={t('notesEditor.close')}
               title={t('notesEditor.close')}
               className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-line/50 hover:text-ink dark:hover:bg-fill"
