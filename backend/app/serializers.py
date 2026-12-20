@@ -56,6 +56,12 @@ def to_trip_list_response(
         end_date=trip.end_date,
         visibility=trip.visibility,
         creator_username=trip.creator.username,
+        creator_avatar_url=trip.creator.avatar_url,
+        participants=[
+            {"username": p.username, "avatar_url": p.avatar_url}
+            for p in trip.participants
+            if p.id != trip.creator_id
+        ],
         place_count=len(trip.places),
         project_count=project_count,
         projects=[{"id": tp.project_id, "name": tp.project.name} for tp in links],

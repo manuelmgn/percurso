@@ -387,6 +387,11 @@ class TripProjectRef(BaseModel):
     name: str
 
 
+class TripAvatarRef(BaseModel):
+    username: str
+    avatar_url: Optional[str] = None
+
+
 class TripListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -396,6 +401,8 @@ class TripListResponse(BaseModel):
     end_date: date
     visibility: Visibility
     creator_username: str
+    creator_avatar_url: Optional[str] = None
+    participants: list[TripAvatarRef] = Field(default_factory=list)
     place_count: int
     project_count: int
     projects: list[TripProjectRef] = Field(default_factory=list)

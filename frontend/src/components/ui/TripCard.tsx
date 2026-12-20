@@ -16,6 +16,14 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
   const [coverFailed, setCoverFailed] = useState(false)
   const cover = coverUrl ?? '/images/trips/lisboa.png'
 
+  // Creator first, then unique participants for the overlapping avatar stack.
+  const avatars = [
+    { username: trip.creator_username, avatar_url: trip.creator_avatar_url },
+    ...(trip.participants ?? []).filter((p) => p.username !== trip.creator_username),
+  ]
+  const visibleAvatars = avatars.slice(0, 3)
+  const extraCount = avatars.length - visibleAvatars.length
+
   return (
     <Link to={`/viagens/${trip.id}`} className="card group flex h-full flex-col gap-4 p-3">
       <div className="relative overflow-hidden rounded-2xl">
@@ -52,6 +60,34 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
             )}
           </div>
         )}
+        <div
+          className="absolute bottom-3 right-3 flex -space-x-2"
+          title={avatars.map((a) => a.username).join(', ')}
+        >
+          {visibleAvatars.map((a) =>
+            a.avatar_url ? (
+              <img
+                key={a.username}
+                src={a.avatar_url}
+                alt={a.username}
+                loading="lazy"
+                className="h-7 w-7 rounded-full border-2 border-surface object-cover shadow-sm"
+              />
+            ) : (
+              <span
+                key={a.username}
+                className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-brand text-[11px] font-bold text-white shadow-sm"
+              >
+                {a.username.charAt(0).toUpperCase()}
+              </span>
+            ),
+          )}
+          {extraCount > 0 && (
+            <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-ink/80 text-[10px] font-bold text-surface shadow-sm backdrop-blur-sm">
+              +{extraCount}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Fixed-height body: every slot reserves its space so all cards in a
@@ -76,13 +112,7 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
             </span>
           </span>
         </div>
-        <div className="mt-auto flex items-center justify-between pt-1">
-          <span
-            className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-brand text-[11px] font-bold text-white"
-            title={trip.creator_username}
-          >
-            {trip.creator_username.charAt(0).toUpperCase()}
-          </span>
+        <div className="mt-auto flex items-center justify-end pt-1">
           <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary opacity-80 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
             {t('trips.viewRoute')} <ArrowRight size={13} aria-hidden="true" />
           </span>

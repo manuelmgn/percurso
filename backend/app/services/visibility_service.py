@@ -8,12 +8,13 @@ from app.models import User, UserRole, Trip, TripPlace, TripProject, Project, Pr
 
 def _trip_list_options():
     """Eager loads for everything to_trip_list_response touches (creator,
-    cover photo, place/project links); the nested joinedload on
+    participants, cover photo, place/project links); the nested joinedload on
     TripPlace.place also covers the search-by-place-name fan-out."""
     return (
         joinedload(Trip.creator),
         joinedload(Trip.immich_owner),
         joinedload(Trip.cover_photo),
+        selectinload(Trip.participants),
         selectinload(Trip.places).joinedload(TripPlace.place),
         selectinload(Trip.projects).joinedload(TripProject.project),
     )

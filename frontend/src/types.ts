@@ -309,6 +309,8 @@ export interface TripListItem {
   end_date: string
   visibility: Visibility
   creator_username: string
+  creator_avatar_url: string | null
+  participants: { username: string; avatar_url: string | null }[]
   place_count: number
   project_count: number
   projects: { id: number; name: string }[]
