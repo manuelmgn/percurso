@@ -144,7 +144,7 @@ export function ProjectsPage() {
                 <Link
                   key={project.id}
                   to={`/projetos/${project.id}`}
-                  className="card block"
+                  className="card flex h-full flex-col"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-display font-semibold text-ink">
@@ -161,7 +161,7 @@ export function ProjectsPage() {
                       {project.description}
                     </p>
                   )}
-                  <div className="mt-4">
+                  <div className="mt-auto pt-4">
                     <ProgressBar percent={project.progress_percent} heightClass="h-2" roundedClass="rounded-full" fillClass="bg-primary-600" />
                     <p className="mt-2 text-xs text-muted">
                       {t('projects.progressText', { visited: project.visited_places, total: project.total_places })} · {Math.round(project.progress_percent)}% ·{' '}

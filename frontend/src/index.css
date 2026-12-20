@@ -271,7 +271,7 @@
   /* Info tooltip (ui/InfoTooltip.tsx): a tiny semi-transparent bubble with a
      clear "?" in the middle, plus its semi-transparent hint bubble. */
   .info-tooltip-trigger {
-    @apply relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-[10px] font-bold leading-none text-primary backdrop-blur-sm transition-colors hover:bg-primary/20 dark:border-primary/30 dark:bg-primary/20;
+    @apply relative inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-line/60 bg-muted/10 text-[10px] font-semibold leading-none text-muted/75 backdrop-blur-sm transition-colors hover:border-line hover:bg-muted/20 hover:text-ink dark:border-line/50 dark:bg-fill/40 dark:hover:bg-fill/70;
   }
   /* Enlarged invisible touch target (44×44) without growing the bubble. */
   .info-tooltip-trigger::after {
@@ -281,7 +281,7 @@
   }
 
   .info-tooltip-bubble {
-    @apply pointer-events-none absolute bottom-full z-50 mb-2 w-max max-w-[min(240px,calc(100vw-2rem))] rounded-xl border border-white/10 bg-ink/80 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-surface shadow-pop backdrop-blur-sm transition-opacity duration-150;
+    @apply pointer-events-none absolute bottom-full z-50 mb-2 w-max max-w-[min(240px,calc(100vw-2rem))] rounded-xl border border-white/15 bg-ink/65 px-2.5 py-1.5 text-left text-[11px] font-medium leading-snug text-surface shadow-card backdrop-blur-md transition-opacity duration-150;
   }
 
   /* Sidebar navigation item */

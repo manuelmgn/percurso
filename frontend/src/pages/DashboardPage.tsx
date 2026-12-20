@@ -191,25 +191,11 @@ export function DashboardPage() {
           {t('trips.create')}
         </Link>
       </div>
-      {/* Summary line and quick CTAs */}
-      {isEmpty ? (
+      {/* Quick CTAs on empty state */}
+      {isEmpty && (
         <div className="flex flex-wrap items-center gap-3">
           <Link to="/projetos/novo" className="btn-primary">{t('dashboard.createFirstProject')}</Link>
           <Link to="/viagens/novo" className="btn-outline">{t('dashboard.registerFirstTrip')}</Link>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <p className="text-sm text-muted">
-            {stats
-              ? `${stats.summary.trip_count} ${t(stats.summary.trip_count === 1 ? 'units.trip.one' : 'units.trip.other')} · ${stats.summary.place_count} ${t(stats.summary.place_count === 1 ? 'units.place.one' : 'units.place.other')} · ${stats.summary.active_projects} ${t(stats.summary.active_projects === 1 ? 'units.activeProject.one' : 'units.activeProject.other')}`
-              : t('dashboard.summaryNoStats')}
-          </p>
-          <Link
-            to="/estatisticas"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
-          >
-            {t('dashboard.viewStats')} <ArrowRight size={14} aria-hidden="true" />
-          </Link>
         </div>
       )}
       <ErrorBanner message={error} />

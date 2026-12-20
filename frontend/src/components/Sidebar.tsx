@@ -7,7 +7,6 @@ import {
   LogOut,
   MapPin,
   PieChart,
-  Plus,
   Search,
   ShieldCheck,
 } from 'lucide-react'
@@ -16,14 +15,11 @@ import { useAuth } from '@/context/AuthContext'
 import { useUnreadCount } from '@/context/UnreadCountContext'
 import { prefetchRoute } from '@/routes'
 
-const principalItems = [
+const navItems = [
   { to: '/', icon: Home, key: 'nav.home', end: true },
   { to: '/viagens', icon: Compass, key: 'nav.trips' },
   { to: '/projetos', icon: Briefcase, key: 'nav.projects' },
   { to: '/lugares', icon: MapPin, key: 'nav.places' },
-]
-
-const exploreItems = [
   { to: '/estatisticas', icon: PieChart, key: 'nav.stats' },
   { to: '/pesquisa', icon: Search, key: 'nav.search' },
   { to: '/notificacoes', icon: Bell, key: 'nav.notifications' },
@@ -76,28 +72,9 @@ export function Sidebar() {
         <span className="font-display text-xl font-bold tracking-tight text-primary">{t('app.name')}</span>
       </Link>
 
-      <Link
-        to="/viagens/novo"
-        onMouseEnter={() => prefetchRoute('/viagens/novo')}
-        onFocus={() => prefetchRoute('/viagens/novo')}
-        onTouchStart={() => prefetchRoute('/viagens/novo')}
-        className="btn-primary mt-5 w-full"
-      >
-        <Plus size={16} aria-hidden="true" />
-        {t('trips.create')}
-      </Link>
-
-      {/* Navigation, grouped in two sections for scannability */}
-      <nav className="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label={t('nav.main')}>
-        <p className="px-4 pb-1 text-[11px] font-bold uppercase tracking-[1.2px] text-muted">
-          {t('sidebar.principal')}
-        </p>
-        {principalItems.map(renderItem)}
-
-        <p className="mt-4 px-4 pb-1 text-[11px] font-bold uppercase tracking-[1.2px] text-muted">
-          {t('sidebar.explore')}
-        </p>
-        {exploreItems.map(renderItem)}
+      {/* Navigation */}
+      <nav className="mt-6 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label={t('nav.main')}>
+        {navItems.map(renderItem)}
 
         {user?.role === 'admin' && (
           <NavLink
