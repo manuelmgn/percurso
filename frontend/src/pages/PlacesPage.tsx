@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '@/api'
 import { PageShell } from '@/components/PageShell'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
+import { CreateButton } from '@/components/ui/CreateButton'
 import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
 import { PlaceRelationBadge } from '@/components/PlaceRelationBadge'
 import { PlaceRelationEditor } from '@/components/PlaceRelationEditor'
@@ -13,7 +14,7 @@ import { useTranslation } from '@/i18n'
 import { checkAndCelebrate } from '@/utils/milestones'
 import { formatHierarchy, formatPlaceType, placeTypeTitle } from '@/utils/format'
 import { PLACE_TYPES, type PlaceOverviewItem, type PlaceRelationInput, type PlaceType } from '@/types'
-import { MapPin, Plus, Search } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 
 type StatusFilter = 'all' | 'visited' | 'pending' | 'residence' | 'frequent'
 type SortOrder = 'alpha' | 'most_visited' | 'recent'
@@ -112,19 +113,16 @@ export function PlacesPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('places.title')}</h1>
-        <button
-          type="button"
+        <CreateButton
           onClick={() => {
             setShowAddMark((v) => !v)
             setPickedPlace(null)
           }}
-          className="btn-primary inline-flex items-center gap-1.5"
-        >
-          <Plus size={16} aria-hidden="true" />
-          {t('places.addMark')}
-        </button>
+          label={t('places.addMark')}
+          shortLabel={t('places.addMarkShort')}
+        />
       </div>
       <ErrorBanner message={error} />
 

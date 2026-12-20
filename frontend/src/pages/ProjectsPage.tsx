@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext'
 import { api } from '@/api'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
 import { ProgressBar } from '@/components/ui/ProgressBar'
+import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
 import { visibilityLabelKey } from '@/utils/format'
@@ -58,11 +59,9 @@ export function ProjectsPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('projects.title')}</h1>
-        <Link to="/projetos/novo" className="btn-primary">
-          {t('projects.create')}
-        </Link>
+        <CreateButton to="/projetos/novo" label={t('projects.create')} shortLabel={t('projects.createShort')} />
       </div>
       <ErrorBanner message={error} />
 

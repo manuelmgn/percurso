@@ -6,6 +6,7 @@ import { api } from '@/api'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
 import { useAuth } from '@/context/AuthContext'
 import { TripCard } from '@/components/ui/TripCard'
+import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
 import { formatTripTitle } from '@/utils/format'
@@ -67,11 +68,9 @@ export function TripsPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('trips.title')}</h1>
-        <Link to="/viagens/novo" className="btn-primary">
-          {t('trips.create')}
-        </Link>
+        <CreateButton to="/viagens/novo" label={t('trips.create')} shortLabel={t('trips.createShort')} />
       </div>
       <ErrorBanner message={error} />
 

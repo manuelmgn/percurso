@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, PinIcon, Plus } from 'lucide-react'
+import { ArrowRight, PinIcon } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { api, ApiError } from '@/api'
 import { MapView, type MapMarker } from '@/components/MapView'
 import { TripCard } from '@/components/ui/TripCard'
+import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { Header } from '@/components/Header'
 import { PageShell } from '@/components/PageShell'
@@ -203,12 +204,9 @@ export function DashboardPage() {
 
   return (
     <PageShell skeleton="dashboard" isLoading={isLoading} className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <Header />
-        <Link to="/viagens/novo" className="btn-primary hidden shrink-0 sm:inline-flex">
-          <Plus size={16} aria-hidden="true" />
-          {t('trips.create')}
-        </Link>
+        <CreateButton to="/viagens/novo" label={t('trips.create')} shortLabel={t('trips.createShort')} />
       </div>
       {/* Quick CTAs on empty state */}
       {isEmpty && (
