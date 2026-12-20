@@ -13,7 +13,7 @@ import pillow_heif
 from app.config import settings
 
 MAX_SIZE = 2000
-ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
+ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"}
 
 # Decompression-bomb guard: images over this many pixels are rejected before
 # any pixel data is decoded. Pillow's own warning threshold is much higher,
@@ -131,7 +131,17 @@ def process_and_save(content: bytes, content_type: str) -> tuple[str, int, int]:
                 detail="Imagem demasiado grande (máx. 40 Mpx)",
             )
 
-        if image.mode in ("RGBA", "P", "LA"):
+        # Preserve alpha transparency (PNG, WebP, GIF, HEIC with alpha);
+        # converting RGBA/LA/transparent-P directly to RGB turns transparent
+        # pixels solid black. WebP stores alpha natively.
+        has_alpha = (
+            image.mode in ("RGBA", "LA", "PA", "RGBa")
+            or (image.mode == "P" and "transparency" in image.info)
+        )
+        if has_alpha:
+            if image.mode != "RGBA":
+                image = image.convert("RGBA")
+        elif image.mode != "RGB":
             image = image.convert("RGB")
 
         width, height = image.size

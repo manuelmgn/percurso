@@ -498,7 +498,7 @@ export function SettingsPage() {
             <input
               ref={avatarInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/heic"
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic"
               className="hidden"
               onChange={handleAvatarChange}
               aria-hidden="true"
