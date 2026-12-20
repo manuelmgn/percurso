@@ -61,7 +61,7 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
           </div>
         )}
         <div
-          className="absolute bottom-3 right-3 flex -space-x-2 rounded-full bg-white/50 p-0.5 shadow-sm backdrop-blur-md dark:bg-black/40"
+          className="absolute bottom-3 right-3 flex -space-x-2 rounded-full bg-white/15 p-0.5 ring-1 ring-white/30 backdrop-blur-[4px] dark:bg-black/20 dark:ring-white/15"
           title={avatars.map((a) => a.username).join(', ')}
         >
           {visibleAvatars.map((a) =>
@@ -71,19 +71,19 @@ export function TripCard({ trip, prefs, coverUrl }: TripCardProps) {
                 src={a.avatar_url}
                 alt={a.username}
                 loading="lazy"
-                className="h-7 w-7 rounded-full border-2 border-surface object-cover shadow-sm"
+                className="h-7 w-7 rounded-full border border-white/40 object-cover dark:border-white/20"
               />
             ) : (
               <span
                 key={a.username}
-                className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-brand text-[11px] font-bold text-white shadow-sm"
+                className="grid h-7 w-7 place-items-center rounded-full border border-white/40 bg-brand text-[11px] font-bold text-white dark:border-white/20"
               >
                 {a.username.charAt(0).toUpperCase()}
               </span>
             ),
           )}
           {extraCount > 0 && (
-            <span className="grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-ink/80 text-[10px] font-bold text-surface shadow-sm backdrop-blur-sm">
+            <span className="grid h-7 w-7 place-items-center rounded-full border border-white/40 bg-ink/80 text-[10px] font-bold text-surface backdrop-blur-sm dark:border-white/20">
               +{extraCount}
             </span>
           )}
