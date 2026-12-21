@@ -560,14 +560,8 @@ def _build_places_summary(
             )
         )
 
-    items.sort(
-        key=lambda i: (
-            i.last_visited_at or date.min,
-            i.trip_count,
-            _norm(i.name),
-        ),
-        reverse=True,
-    )
+    items.sort(key=lambda i: _norm(i.name))
+    items.sort(key=lambda i: (i.last_visited_at or date.min, i.trip_count), reverse=True)
 
     return SmartProjectSummary(
         item_count=len(items),
@@ -713,14 +707,8 @@ async def _build_grouped_summary(
             )
         )
 
-    items.sort(
-        key=lambda i: (
-            i.last_visited_at or date.min,
-            i.trip_count,
-            _norm(i.name),
-        ),
-        reverse=True,
-    )
+    items.sort(key=lambda i: _norm(i.name))
+    items.sort(key=lambda i: (i.last_visited_at or date.min, i.trip_count), reverse=True)
 
     return SmartProjectSummary(
         item_count=len(items),

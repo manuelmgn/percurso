@@ -13,6 +13,7 @@ import {
 import {
   formatDate as formatUserDate,
   formatHierarchy,
+  formatPlaceType,
   formatTripDateRange,
   formatTripTitle,
   visibilityLabelKey,
@@ -266,7 +267,7 @@ export function SmartProjectDetail({
       }
     }
     for (const pt of rules.place_types) {
-      chips.push(pt)
+      chips.push(formatPlaceType(pt))
     }
     return chips
   }, [rules, usersById, t])
