@@ -9,7 +9,7 @@ from app.auth import hash_password, verify_password, needs_rehash
 from app.config import settings
 from app.models import User, UserRole, Trip, Photo, Pin, EntityType
 from app.schemas import UserCreate, UserUpdate, UserPasswordChange
-from app.services import immich_service
+from app.services import immich_service, visit_service
 
 logger = logging.getLogger(__name__)
 
@@ -151,10 +151,13 @@ def delete_user_account(db: Session, user: User) -> list[str]:
         db.query(Pin).filter(Pin.entity_type == EntityType.TRIP, Pin.entity_id.in_(trip_ids)).delete(
             synchronize_session=False
         )
+        visit_service.delete_visits_for_entities(db, "trip", trip_ids)
     if project_ids:
         db.query(Pin).filter(Pin.entity_type == EntityType.PROJECT, Pin.entity_id.in_(project_ids)).delete(
             synchronize_session=False
         )
+        visit_service.delete_visits_for_entities(db, "project", project_ids)
+    visit_service.delete_visits_for_user(db, user.id)
 
     # Detach Immich albums/covers owned by this user on other people's trips
     # (legacy SQLite ALTER columns do not enforce ON DELETE SET NULL).

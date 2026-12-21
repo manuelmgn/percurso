@@ -7,7 +7,7 @@ from app.models import User, Place, TripPlace
 from app.models.enums import EntityAction, EntityType
 from app.schemas import PlaceResponse, PlaceSearchResult, PlaceOverviewItem, PlaceDetailResponse, PlaceRelationInput, PlaceRelationResponse
 from app.serializers import to_search_result, to_trip_list_responses, to_project_list_responses
-from app.services import place_service, activity_service, visibility_service
+from app.services import place_service, activity_service, visibility_service, visit_service
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
@@ -93,6 +93,8 @@ def get_place(
     if not place:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lugar não encontrado")
 
+    visit_service.record_visit(db, user.id, "place", place.id)
+
     # Only trips/projects the requester can actually see, resolved with SQL
     # joins on the link tables (no full-table fan-out).
     trips = visibility_service.get_trips_for_place(db, user, place.id)
@@ -134,6 +136,7 @@ def set_place_relation(
     place = place_service.get_place_by_id(db, place_id)
     if not place:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lugar não encontrado")
+
     return place_service.upsert_user_place_relation(db, user.id, place.id, payload)
 
 
@@ -147,6 +150,7 @@ def delete_place_relation(
     place = place_service.get_place_by_id(db, place_id)
     if not place:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lugar não encontrado")
+
     place_service.delete_user_place_relation(db, user.id, place.id)
     return None
 

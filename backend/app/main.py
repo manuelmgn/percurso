@@ -1,5 +1,6 @@
+import asyncio
 import math
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, HTTPException, Depends
 from fastapi.encoders import jsonable_encoder
@@ -13,11 +14,11 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from app.config import settings
 from app.database import engine, Base, db_session
 from app.auth import get_current_user
-from app.services import user_service, immich_service
+from app.services import user_service, immich_service, visit_service
 from app.routers import auth, me, users, places, projects, trips, trip_photos, activities, images, tiles, search, stats, admin, milestones, pins, notifications, push, immich
 
 # Import all models so they are registered with SQLAlchemy before create_all
-from app.models import User, Session, Place, UserPlace, Project, ProjectPlace, Trip, TripPlace, TripProject, Activity, Milestone, Pin, Notification, PushSubscription, Photo, SavedCompanion  # noqa: F401
+from app.models import User, Session, Place, UserPlace, Project, ProjectPlace, Trip, TripPlace, TripProject, Activity, Milestone, Pin, Notification, PushSubscription, Photo, SavedCompanion, EntityVisitDaily, EntityVisitScore  # noqa: F401
 
 
 def _apply_lightweight_migrations():
@@ -185,8 +186,16 @@ async def lifespan(app: FastAPI):
     _apply_lightweight_migrations()
     with db_session() as db:
         user_service.seed_default_admin(db)
-    yield
-    await immich_service.close_client()
+        visit_service.recalculate_recent_scores(db)
+        visit_service.recalculate_archive_scores(db)
+    scheduler_task = asyncio.create_task(visit_service.run_visit_score_scheduler())
+    try:
+        yield
+    finally:
+        scheduler_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await scheduler_task
+        await immich_service.close_client()
 
 
 app = FastAPI(

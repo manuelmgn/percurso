@@ -8,7 +8,7 @@ from fastapi import HTTPException, status
 from app.models import User, Trip, TripPlace, TripProject, Place, Project, Photo, EntityType, SavedCompanion
 from app.sanitize import sanitize_notes
 from app.schemas import TripCreate, TripUpdate, ExternalLinkInput
-from app.services import visibility_service, project_service, notification_service, image_service, pin_service
+from app.services import visibility_service, project_service, notification_service, image_service, pin_service, visit_service
 
 
 def trip_display_name(trip: Trip) -> str:
@@ -360,6 +360,7 @@ def delete_trip(db: Session, trip: Trip) -> None:
     for photo in photos:
         db.delete(photo)
     pin_service.delete_pins_for_entity(db, EntityType.TRIP, trip.id)
+    visit_service.delete_visits_for_entity(db, "trip", trip.id)
     db.delete(trip)
     db.commit()
     image_service.unlink_uploads(photo.url for photo in photos)

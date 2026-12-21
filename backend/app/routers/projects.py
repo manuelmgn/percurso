@@ -23,7 +23,7 @@ from app.schemas import (
     UserResponse,
 )
 from app.serializers import to_search_result, to_trip_list_responses, to_project_list_responses
-from app.services import project_service, place_service, activity_service, visibility_service, smart_project_service, immich_service
+from app.services import project_service, place_service, activity_service, visibility_service, smart_project_service, immich_service, visit_service
 from app.models.enums import EntityAction, EntityType
 from app.routers.guards import get_visible_project_or_404, get_editable_project_or_404
 
@@ -73,6 +73,7 @@ async def get_project(
     user: User = Depends(get_current_user),
 ):
     project = get_visible_project_or_404(db, project_id, user)
+    visit_service.record_visit(db, user.id, "project", project.id)
     return await _project_to_response(db, user, project)
 
 

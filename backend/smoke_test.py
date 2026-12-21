@@ -1932,6 +1932,94 @@ def main():
     client1.delete(f'/api/trips/{alb_priv_id}')
     client1.delete(f'/api/projects/{alb_proj_id}')
 
+    # =========================================================================
+    # Featured search: visit tracking + time-decayed daily/weekly scoring
+    # =========================================================================
+    from datetime import date as dt_date, timedelta as dt_timedelta
+    from app.models.visit import EntityVisitDaily, EntityVisitScore
+    from app.services import visit_service as vs_mod
+
+    r_ft1 = client1.post('/api/trips/', json={
+        'title': 'Viagem Destaque A', 'start_date': '2025-06-01', 'end_date': '2025-06-02', 'visibility': 'all',
+    })
+    r_ft2 = client1.post('/api/trips/', json={
+        'title': 'Viagem Destaque B', 'start_date': '2025-06-03', 'end_date': '2025-06-04', 'visibility': 'all',
+    })
+    r_fp1 = client1.post('/api/projects/', json={'name': 'Projeto Destaque', 'visibility': 'all'})
+    ft1_id = r_ft1.json()['id']
+    ft2_id = r_ft2.json()['id']
+    fp1_id = r_fp1.json()['id']
+
+    # Visit trip B twice, trip A once, project once -> B must rank ahead of A.
+    client1.get(f'/api/trips/{ft1_id}')
+    client1.get(f'/api/trips/{ft2_id}')
+    client1.get(f'/api/trips/{ft2_id}')
+    client1.get(f'/api/projects/{fp1_id}')
+    client1.get(f'/api/places/{porto_id}')
+
+    r_feat1 = client1.get('/api/search/featured')
+    feat1 = r_feat1.json() if r_feat1.status_code == 200 else {}
+    feat1_trip_ids = [t['id'] for t in feat1.get('trips', [])]
+    check('featured returns visited trips ordered by score',
+          r_feat1.status_code == 200 and ft2_id in feat1_trip_ids and ft1_id in feat1_trip_ids
+          and feat1_trip_ids.index(ft2_id) < feat1_trip_ids.index(ft1_id),
+          str(feat1_trip_ids))
+    check('featured returns visited project',
+          any(p['id'] == fp1_id for p in feat1.get('projects', [])))
+
+    # User2 has not visited those trips -> must not inherit user1's featured list.
+    r_feat2 = client2.get('/api/search/featured')
+    feat2_trip_ids = [t['id'] for t in r_feat2.json().get('trips', [])] if r_feat2.status_code == 200 else []
+    check('featured scores are isolated per user',
+          ft1_id not in feat2_trip_ids and ft2_id not in feat2_trip_ids,
+          str(feat2_trip_ids))
+
+    # Verify exact time-decayed buckets across daily (recent) and weekly (archive) passes:
+    # 1 visit in each bucket -> recent=3.0, archive=2.0 + 1.0 + 0.1 = 3.1, total=6.1 (800d pruned).
+    with SessionLocal() as vdb:
+        u1_id = vdb.query(User.id).filter(User.username == 'smoke_user1').scalar()
+        vs_mod.delete_visits_for_entity(vdb, 'trip', ft1_id)
+        ref = dt_date(2026, 12, 21)
+        for delta_days in (5, 45, 200, 500, 800):
+            vdb.add(EntityVisitDaily(
+                user_id=u1_id,
+                entity_type='trip',
+                entity_id=ft1_id,
+                visit_date=ref - dt_timedelta(days=delta_days),
+                visit_count=1,
+            ))
+        vdb.commit()
+        vs_mod.recalculate_recent_scores(vdb, ref_date=ref)
+        vs_mod.recalculate_archive_scores(vdb, ref_date=ref)
+        score = vdb.query(EntityVisitScore).filter(
+            EntityVisitScore.user_id == u1_id,
+            EntityVisitScore.entity_type == 'trip',
+            EntityVisitScore.entity_id == ft1_id,
+        ).first()
+        remaining_days = vdb.query(EntityVisitDaily).filter(
+            EntityVisitDaily.user_id == u1_id,
+            EntityVisitDaily.entity_type == 'trip',
+            EntityVisitDaily.entity_id == ft1_id,
+        ).count()
+        check('time-decayed buckets compute 3 + 2 + 1 + 0.1 = 6.1 and prune >730d',
+              score is not None
+              and abs(score.recent_score - 3.0) < 1e-4
+              and abs(score.archive_score - 3.1) < 1e-4
+              and abs(score.total_score - 6.1) < 1e-4
+              and remaining_days == 4,
+              f'score={score and (score.recent_score, score.archive_score, score.total_score)} days={remaining_days}')
+
+    # Deleting entity cleans up its visit history and score
+    client1.delete(f'/api/trips/{ft1_id}')
+    client1.delete(f'/api/trips/{ft2_id}')
+    client1.delete(f'/api/projects/{fp1_id}')
+    with SessionLocal() as vdb:
+        leftover = vdb.query(EntityVisitScore).filter(
+            EntityVisitScore.entity_type == 'trip',
+            EntityVisitScore.entity_id.in_([ft1_id, ft2_id]),
+        ).count()
+        check('deleting trip cleans up visit scores', leftover == 0, str(leftover))
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

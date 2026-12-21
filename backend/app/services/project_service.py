@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.models import User, Project, ProjectPlace, Place, UserPlace, Trip, TripProject, TripPlace, EntityType
 from app.schemas import ProjectCreate, ProjectUpdate, SmartProjectRules
-from app.services import visibility_service, notification_service, pin_service
+from app.services import visibility_service, notification_service, pin_service, visit_service
 
 
 def create_project(db: Session, user: User, data: ProjectCreate) -> Project:
@@ -86,6 +86,7 @@ def update_project(db: Session, user: User, project: Project, data: ProjectUpdat
 
 def delete_project(db: Session, user: User, project: Project) -> None:
     pin_service.delete_pins_for_entity(db, EntityType.PROJECT, project.id)
+    visit_service.delete_visits_for_entity(db, "project", project.id)
     db.delete(project)
     db.commit()
 

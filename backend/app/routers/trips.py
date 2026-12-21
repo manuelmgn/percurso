@@ -9,7 +9,7 @@ from app.models import User, Trip
 from app.models.enums import EntityAction, EntityType
 from app.schemas import TripCreate, TripUpdate, TripResponse, TripListResponse, TripDeleteWarning, ProjectListResponse, UserResponse
 from app.serializers import to_trip_list_responses, resolve_cover_photo_url
-from app.services import trip_service, project_service, activity_service, visibility_service, immich_service
+from app.services import trip_service, project_service, activity_service, visibility_service, immich_service, visit_service
 from app.services.trip_service import trip_display_name
 from app.routers.guards import get_visible_trip_or_404, get_editable_trip_or_404
 
@@ -50,6 +50,7 @@ def get_trip(
     user: User = Depends(get_current_user),
 ):
     trip = get_visible_trip_or_404(db, trip_id, user)
+    visit_service.record_visit(db, user.id, "trip", trip.id)
     return _trip_to_response(db, user, trip)
 
 

@@ -18,6 +18,7 @@ from app.models.pin import Pin
 from app.models.notification import Notification, PushSubscription
 from app.models.photo import Photo
 from app.models.companion import SavedCompanion
+from app.models.visit import EntityVisitDaily, EntityVisitScore
 
 __all__ = [
     "User",
@@ -36,6 +37,8 @@ __all__ = [
     "PushSubscription",
     "Photo",
     "SavedCompanion",
+    "EntityVisitDaily",
+    "EntityVisitScore",
     "UserRole",
     "ThemePreference",
     "Visibility",

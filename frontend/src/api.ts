@@ -62,8 +62,8 @@ function clearGetCache() {
 }
 
 function shouldCacheGet(path: string, method: string): boolean {
-  // Notification polling (unread count, list) must always hit the network.
-  return method === 'GET' && !path.includes('/notifications')
+  // Notification polling and featured visit rankings must always hit the network.
+  return method === 'GET' && !path.includes('/notifications') && !path.includes('/search/featured')
 }
 
 /**
@@ -88,7 +88,7 @@ const INVALIDATION_BY_RESOURCE: Record<string, string[]> = {
   users: ['/api/users', '/api/trips', '/api/projects', '/api/activities', '/api/search', '/api/stats', '/api/places', '/api/pins'],
   auth: ['/api/'],
   admin: ['/api/'],
-  immich: ['/api/immich', '/api/trips'],
+  immich: ['/api/immich', '/api/trips', '/api/projects'],
   // Resources whose mutations touch nothing cached
   notifications: [],
   push: [],
@@ -373,6 +373,7 @@ export const api = {
 
   search: {
     query: (q: string) => fetchJson<SearchResult>(`/api/search/?q=${encodeURIComponent(q)}`),
+    featured: () => fetchJson<SearchResult>('/api/search/featured'),
   },
 
   pins: {
