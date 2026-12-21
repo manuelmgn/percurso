@@ -97,8 +97,10 @@ export function TripEditPage() {
         setProjects(projectList.filter((p) => !p.is_smart))
         setSavedCompanions(myCompanions)
         setImmichStatus(immich)
-        if (!isEdit && !immich?.server_configured) {
-          setCreationMode('manual')
+        if (!isEdit) {
+          setCreationMode(
+            immich?.server_configured && user?.default_trip_mode === 'immich' ? 'immich' : 'manual',
+          )
         }
 
         if (isEdit) {
@@ -160,7 +162,7 @@ export function TripEditPage() {
     setIsLoading(true)
     load()
     return () => { cancelled = true }
-  }, [id, isEdit, user?.id, t])
+  }, [id, isEdit, user?.id, user?.default_trip_mode, t])
 
   // The ?projeto= preset can change while the create form stays mounted
   // (same route, new query). Re-apply it only while the form is untouched

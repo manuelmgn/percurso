@@ -161,6 +161,7 @@ export function SettingsPage() {
   const [immichKeyInput, setImmichKeyInput] = useState('')
   const [isSavingImmich, setIsSavingImmich] = useState(false)
   const [isRemovingImmich, setIsRemovingImmich] = useState(false)
+  const [isSavingTripMode, setIsSavingTripMode] = useState(false)
   const [immichMessage, flashImmichMessage, clearImmichMessage] = useFlashMessage()
   const [immichError, setImmichError] = useState('')
 
@@ -328,15 +329,18 @@ export function SettingsPage() {
   }
 
   const handleDefaultTripModeChange = async (mode: TripCreationMode) => {
-    if (user?.default_trip_mode === mode) return
+    if (isSavingTripMode || (user?.default_trip_mode ?? 'manual') === mode) return
     setImmichError('')
     clearImmichMessage()
+    setIsSavingTripMode(true)
     try {
       await api.me.update({ default_trip_mode: mode })
       await refreshUser()
       flashImmichMessage(t('settings.preferencesSaved'))
     } catch (err) {
       setImmichError(getErrorMessage(err))
+    } finally {
+      setIsSavingTripMode(false)
     }
   }
 
@@ -764,9 +768,10 @@ export function SettingsPage() {
                 <div className="grid grid-cols-2 gap-3 sm:max-w-md">
                   <button
                     type="button"
+                    disabled={isSavingTripMode}
                     aria-pressed={(user?.default_trip_mode ?? 'manual') === 'manual'}
                     onClick={() => handleDefaultTripModeChange('manual')}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all disabled:opacity-60 ${
                       (user?.default_trip_mode ?? 'manual') === 'manual'
                         ? 'bg-primary-600 text-white shadow-md ring-2 ring-primary/30'
                         : 'bg-line/40 text-ink hover:bg-line dark:hover:bg-fill'
@@ -777,9 +782,10 @@ export function SettingsPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={isSavingTripMode}
                     aria-pressed={user?.default_trip_mode === 'immich'}
                     onClick={() => handleDefaultTripModeChange('immich')}
-                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all disabled:opacity-60 ${
                       user?.default_trip_mode === 'immich'
                         ? 'bg-primary-600 text-white shadow-md ring-2 ring-primary/30'
                         : 'bg-line/40 text-ink hover:bg-line dark:hover:bg-fill'
