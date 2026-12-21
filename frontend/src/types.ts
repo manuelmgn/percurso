@@ -294,6 +294,7 @@ export interface ProjectCreate {
   participant_ids?: number[]
   visible_user_ids?: number[]
   place_ids?: number[]
+  trip_ids?: number[]
 }
 
 export interface ProjectUpdate {
@@ -304,6 +305,8 @@ export interface ProjectUpdate {
   smart_rules?: SmartProjectRules
   participant_ids?: number[]
   visible_user_ids?: number[]
+  place_ids?: number[]
+  trip_ids?: number[]
 }
 
 export interface BulkImportLine {

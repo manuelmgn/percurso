@@ -9,6 +9,77 @@ from app.schemas import ProjectCreate, ProjectUpdate, SmartProjectRules
 from app.services import visibility_service, notification_service, pin_service, visit_service
 
 
+def _sync_project_places(db: Session, user: User, project: Project, place_ids: list[int]) -> None:
+    """Sync a regular project's target places, preserving existing rows (and
+    their `is_unmarked` / `added_at` metadata) for places that remain."""
+    requested_ids = list(dict.fromkeys(place_ids))
+    valid_place_ids = (
+        {row[0] for row in db.query(Place.id).filter(Place.id.in_(requested_ids))}
+        if requested_ids
+        else set()
+    )
+
+    existing_rows = db.query(ProjectPlace).filter(ProjectPlace.project_id == project.id).all()
+    existing_ids: set[int] = set()
+    for pp in existing_rows:
+        if pp.place_id not in valid_place_ids:
+            db.delete(pp)
+        else:
+            existing_ids.add(pp.place_id)
+
+    now = datetime.now(timezone.utc)
+    for place_id in requested_ids:
+        if place_id in valid_place_ids and place_id not in existing_ids:
+            db.add(
+                ProjectPlace(
+                    project_id=project.id,
+                    place_id=place_id,
+                    added_by_id=user.id,
+                    added_at=now,
+                )
+            )
+
+
+def _sync_project_trips(db: Session, user: User, project: Project, trip_ids: list[int]) -> None:
+    """Sync a regular project's linked trips within the editor's visibility.
+
+    Requested ids are filtered to visible trips (preventing IDOR probing of
+    private trips), and existing links to trips invisible to the editor are
+    left untouched so editing a shared project never unlinks another user's
+    private trip."""
+    requested_ids = set(trip_ids)
+    valid_trip_ids = (
+        {
+            row[0]
+            for row in db.query(Trip.id).filter(
+                Trip.id.in_(requested_ids),
+                visibility_service._trip_is_visible_condition(user.id),
+            )
+        }
+        if requested_ids
+        else set()
+    )
+
+    visible_existing_rows = (
+        db.query(TripProject)
+        .join(Trip, Trip.id == TripProject.trip_id)
+        .filter(
+            TripProject.project_id == project.id,
+            visibility_service._trip_is_visible_condition(user.id),
+        )
+        .all()
+    )
+    existing_visible_ids: set[int] = set()
+    for tp in visible_existing_rows:
+        if tp.trip_id not in valid_trip_ids:
+            db.delete(tp)
+        else:
+            existing_visible_ids.add(tp.trip_id)
+
+    for trip_id in valid_trip_ids - existing_visible_ids:
+        db.add(TripProject(trip_id=trip_id, project_id=project.id))
+
+
 def create_project(db: Session, user: User, data: ProjectCreate) -> Project:
     smart_rules = (
         (data.smart_rules or SmartProjectRules()).model_dump(mode="json")
@@ -29,17 +100,11 @@ def create_project(db: Session, user: User, data: ProjectCreate) -> Project:
 
     visibility_service.apply_user_links(db, project, data)
 
-    if data.place_ids and not data.is_smart:
-        for place_id in dict.fromkeys(data.place_ids):
-            place = db.query(Place).filter(Place.id == place_id).first()
-            if place:
-                project_place = ProjectPlace(
-                    project_id=project.id,
-                    place_id=place.id,
-                    added_by_id=user.id,
-                    added_at=datetime.now(timezone.utc),
-                )
-                db.add(project_place)
+    if not data.is_smart:
+        if data.place_ids:
+            _sync_project_places(db, user, project, data.place_ids)
+        if data.trip_ids:
+            _sync_project_trips(db, user, project, data.trip_ids)
 
     db.commit()
     db.refresh(project)
@@ -68,6 +133,12 @@ def update_project(db: Session, user: User, project: Project, data: ProjectUpdat
         project.smart_rules = data.smart_rules.model_dump(mode="json")
 
     visibility_service.apply_user_links(db, project, data)
+
+    if not project.is_smart:
+        if data.place_ids is not None:
+            _sync_project_places(db, user, project, data.place_ids)
+        if data.trip_ids is not None:
+            _sync_project_trips(db, user, project, data.trip_ids)
 
     project.updated_at = datetime.now(timezone.utc)
     db.commit()

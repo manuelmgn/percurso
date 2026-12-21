@@ -1,34 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '@/api'
 import { getErrorMessage } from '@/hooks/useApiResource'
 import { useDirtyForm } from '@/hooks/useDirtyForm'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/i18n'
+import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
+import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
 import { PillChecklist } from '@/components/ui/PillChecklist'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
 import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFields'
 import { DEFAULT_SMART_RULES, SmartProjectRulesEditor } from '@/components/SmartProjectRulesEditor'
+import { formatHierarchy, formatTripDateRange, formatTripTitle } from '@/utils/format'
 import { toggleId } from '@/utils/forms'
 import type {
   MapMode,
-  PlaceType,
   SavedCompanion,
   SmartFilterOptions,
   SmartProjectRules,
+  TripListItem,
   UserDirectoryItem,
   Visibility,
 } from '@/types'
 import { isPolygonMode } from '@/types'
-import { FolderKanban, Sparkles } from 'lucide-react'
+import { FolderKanban, Search, Sparkles, X } from 'lucide-react'
 
 export function ProjectEditPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { t } = useTranslation()
+  const { t, pluralize } = useTranslation()
 
   const [isSmart, setIsSmart] = useState(false)
   const [smartRules, setSmartRules] = useState<SmartProjectRules>(DEFAULT_SMART_RULES)
@@ -38,7 +41,10 @@ export function ProjectEditPage() {
   const [description, setDescription] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('all')
   const [mapMode, setMapMode] = useState<MapMode>('auto')
-  const [placeTypes, setPlaceTypes] = useState<PlaceType[]>([])
+  const [places, setPlaces] = useState<PickedPlace[]>([])
+  const [allTrips, setAllTrips] = useState<TripListItem[]>([])
+  const [tripIds, setTripIds] = useState<number[]>([])
+  const [tripSearch, setTripSearch] = useState('')
   const [participantIds, setParticipantIds] = useState<number[]>([])
   const [visibleUserIds, setVisibleUserIds] = useState<number[]>([])
   const [allUsers, setAllUsers] = useState<UserDirectoryItem[]>([])
@@ -48,7 +54,7 @@ export function ProjectEditPage() {
   const [error, setError] = useState('')
 
   useDirtyForm(
-    { isSmart, smartRules, name, description, visibility, mapMode, participantIds, visibleUserIds },
+    { isSmart, smartRules, name, description, visibility, mapMode, places, tripIds, participantIds, visibleUserIds },
     isLoading,
     isSubmitting,
   )
@@ -59,16 +65,18 @@ export function ProjectEditPage() {
     let cancelled = false
     const load = async () => {
       try {
-        const [directory, options, companions] = await Promise.all([
+        const [directory, options, companions, tripsList] = await Promise.all([
           api.users.directory(),
           api.projects.smartOptions().catch(() => null),
           api.me.companions().catch(() => []),
+          api.trips.list(),
         ])
         if (cancelled) return
         setAllUsers(directory)
         setUsers(directory.filter((u) => u.id !== user?.id))
         setSmartOptions(options)
         setSavedCompanions(companions)
+        setAllTrips(tripsList)
 
         if (isEdit) {
           const project = await api.projects.get(Number(id))
@@ -80,9 +88,19 @@ export function ProjectEditPage() {
           setVisibility(project.visibility)
           if (project.is_smart) {
             setMapMode(project.map_mode)
+            setPlaces([])
+            setTripIds([])
           } else {
             const types = project.places.map((p) => p.place_type)
-            setPlaceTypes(types)
+            setPlaces(
+              project.places.map((p) => ({
+                id: p.place_id,
+                name: p.place_name,
+                place_type: p.place_type,
+                hierarchy: p.place_hierarchy,
+              })),
+            )
+            setTripIds(project.trips.map((tr) => tr.id))
             // Resolve 'auto' to a concrete mode for the toggle; mixed types
             // stay points (toggle hidden — spec §6.1).
             setMapMode(isPolygonMode(project.map_mode, types) ? 'polygons' : 'points')
@@ -101,12 +119,27 @@ export function ProjectEditPage() {
     return () => { cancelled = true }
   }, [id, isEdit, user?.id, t])
 
+  const selectedTrips = useMemo(() => {
+    const selectedSet = new Set(tripIds)
+    return allTrips.filter((tr) => selectedSet.has(tr.id))
+  }, [allTrips, tripIds])
+
+  const filteredTrips = useMemo(() => {
+    const query = tripSearch.trim().toLowerCase()
+    if (!query) return allTrips
+    return allTrips.filter((tr) => {
+      const title = formatTripTitle(tr, user).toLowerCase()
+      const dates = formatTripDateRange(tr.start_date, tr.end_date, user).toLowerCase()
+      return title.includes(query) || dates.includes(query) || tr.start_date.includes(query)
+    })
+  }, [allTrips, tripSearch, user])
+
   // Mixed place types force points mode and hide the toggle (spec §6.1).
   // For smart projects grouped by an administrative level (countries, regions…),
   // results are homogeneous so polygons/points are always selectable.
   const mixedTypes = isSmart
     ? smartRules.group_by === 'places' && smartRules.place_types.length !== 1
-    : new Set(placeTypes).size > 1
+    : new Set(places.map((p) => p.place_type)).size > 1
 
   const yearsInvalid =
     isSmart &&
@@ -133,14 +166,21 @@ export function ProjectEditPage() {
       participant_ids: participantIds,
       visible_user_ids: visibility === 'specific' ? visibleUserIds : [],
     }
+    const regularLinks = {
+      place_ids: places.map((p) => p.id),
+      trip_ids: tripIds,
+    }
 
     try {
       const project = isEdit
-        ? await api.projects.update(Number(id), isSmart ? { ...baseData, smart_rules: smartRules } : baseData)
+        ? await api.projects.update(
+            Number(id),
+            isSmart ? { ...baseData, smart_rules: smartRules } : { ...baseData, ...regularLinks },
+          )
         : await api.projects.create(
             isSmart
               ? { ...baseData, is_smart: true, smart_rules: smartRules }
-              : { ...baseData, is_smart: false },
+              : { ...baseData, is_smart: false, ...regularLinks },
           )
       navigate(`/projetos/${project.id}`)
     } catch (err) {
@@ -245,7 +285,7 @@ export function ProjectEditPage() {
               </div>
             </div>
 
-            {isSmart && (
+            {isSmart ? (
               <div className="card">
                 <SmartProjectRulesEditor
                   rules={smartRules}
@@ -255,6 +295,159 @@ export function ProjectEditPage() {
                   options={smartOptions}
                 />
               </div>
+            ) : (
+              <>
+                <div className="card space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-base font-semibold text-ink">
+                        {t('projectEdit.placesLabel')}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted">{t('projectEdit.placesHint')}</p>
+                    </div>
+                    {places.length > 0 && (
+                      <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
+                        {places.length} {pluralize(places.length, 'units.place.one', 'units.place.other')}
+                      </span>
+                    )}
+                  </div>
+
+                  <PlacePicker selected={places} onChange={setPlaces} hideSelected />
+
+                  {places.length === 0 ? (
+                    <p className="text-sm text-muted">{t('projectEdit.noPlaces')}</p>
+                  ) : (
+                    <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
+                      {places.map((place) => {
+                        const hierarchy = formatHierarchy(place.hierarchy)
+                        return (
+                          <li
+                            key={place.id}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors hover:bg-fill/40"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-ink">{place.name}</p>
+                              <p className="truncate text-xs text-muted">
+                                {hierarchy && `${hierarchy} · `}
+                                <PlaceTypeLabel type={place.place_type} />
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setPlaces((prev) => prev.filter((p) => p.id !== place.id))}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30 dark:hover:text-red-300"
+                              aria-label={t('projectEdit.removePlaceAria', { name: place.name })}
+                            >
+                              <X size={16} aria-hidden="true" />
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="card space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-base font-semibold text-ink">
+                        {t('projectEdit.tripsLabel')}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-muted">{t('projectEdit.tripsHint')}</p>
+                    </div>
+                    {tripIds.length > 0 && (
+                      <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium tabular-nums text-muted">
+                        {tripIds.length} {pluralize(tripIds.length, 'units.trip.one', 'units.trip.other')}
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedTrips.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedTrips.map((trip) => {
+                        const label = formatTripTitle(trip, user)
+                        return (
+                          <span
+                            key={trip.id}
+                            className="inline-flex items-center gap-1 rounded-full bg-primary-100 py-1 pl-3 pr-1.5 text-sm text-primary-800 dark:bg-primary-900/30 dark:text-primary-200"
+                          >
+                            <span className="max-w-[220px] truncate">{label}</span>
+                            <button
+                              type="button"
+                              onClick={() => setTripIds((prev) => prev.filter((tid) => tid !== trip.id))}
+                              className="ml-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-base leading-none text-primary-600 transition-colors hover:bg-primary-200/60 hover:text-primary-900 dark:text-primary-300 dark:hover:bg-primary-800/60 dark:hover:text-primary-100"
+                              aria-label={t('projectEdit.removeTripAria', { name: label })}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {allTrips.length === 0 ? (
+                    <p className="text-sm text-muted">{t('projectEdit.noTrips')}</p>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search
+                          size={15}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+                        />
+                        <input
+                          type="search"
+                          value={tripSearch}
+                          onChange={(e) => setTripSearch(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.preventDefault()
+                          }}
+                          placeholder={t('projectEdit.tripsSearchPlaceholder')}
+                          aria-label={t('projectEdit.tripsSearchAria')}
+                          className="input pl-9"
+                        />
+                      </div>
+
+                      {filteredTrips.length === 0 ? (
+                        <p className="text-sm text-muted">{t('projectEdit.noMatchingTrips')}</p>
+                      ) : (
+                        <div className="max-h-64 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
+                          {filteredTrips.map((trip) => {
+                            const checked = tripIds.includes(trip.id)
+                            const label = formatTripTitle(trip, user)
+                            const dates = formatTripDateRange(trip.start_date, trip.end_date, user)
+                            return (
+                              <label
+                                key={trip.id}
+                                className={`flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition-colors ${
+                                  checked
+                                    ? 'bg-primary-tint/40 dark:bg-primary-900/20'
+                                    : 'hover:bg-fill/40'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => setTripIds((prev) => toggleId(prev, trip.id))}
+                                  className="h-4 w-4 shrink-0 rounded border-line text-primary-600 focus:ring-primary"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-medium text-ink">{label}</p>
+                                  <p className="truncate text-xs tabular-nums text-muted">
+                                    {trip.title?.trim() ? `${dates} · ` : ''}
+                                    {trip.place_count} {pluralize(trip.place_count, 'units.place.one', 'units.place.other')}
+                                  </p>
+                                </div>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
             )}
           </div>
 

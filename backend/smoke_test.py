@@ -2020,6 +2020,131 @@ def main():
         ).count()
         check('deleting trip cleans up visit scores', leftover == 0, str(leftover))
 
+    # --- Project edit: target places & existing trips sync ---
+    p_edit_a = client1.post('/api/places/import', json={
+        'osm_type': 'node',
+        'osm_id': 910001,
+        'name': 'Braga Edit',
+        'place_type': 'vila/cidade',
+        'hierarchy': {'country': 'Portugal', 'region': 'Norte'},
+        'lat': 41.5454,
+        'lon': -8.4265,
+    }).json()['id']
+    p_edit_b = client1.post('/api/places/import', json={
+        'osm_type': 'node',
+        'osm_id': 910002,
+        'name': 'Guimarães Edit',
+        'place_type': 'vila/cidade',
+        'hierarchy': {'country': 'Portugal', 'region': 'Norte'},
+        'lat': 41.4425,
+        'lon': -8.2918,
+    }).json()['id']
+    p_edit_c = client1.post('/api/places/import', json={
+        'osm_type': 'node',
+        'osm_id': 910003,
+        'name': 'Viana Edit',
+        'place_type': 'vila/cidade',
+        'hierarchy': {'country': 'Portugal', 'region': 'Norte'},
+        'lat': 41.6932,
+        'lon': -8.8329,
+    }).json()['id']
+
+    t_pub_edit = client1.post('/api/trips/', json={
+        'title': 'Viagem Minho Pública',
+        'start_date': '2026-06-01',
+        'end_date': '2026-06-02',
+        'visibility': 'all',
+        'place_ids': [p_edit_a],
+    }).json()['id']
+    t_priv_edit = client1.post('/api/trips/', json={
+        'title': 'Viagem Privada User1',
+        'start_date': '2026-06-10',
+        'end_date': '2026-06-11',
+        'visibility': 'private',
+        'place_ids': [p_edit_c],
+    }).json()['id']
+    t_u2_edit = client2.post('/api/trips/', json={
+        'title': 'Viagem Pública User2',
+        'start_date': '2026-06-20',
+        'end_date': '2026-06-21',
+        'visibility': 'all',
+        'place_ids': [p_edit_b],
+    }).json()['id']
+
+    with SessionLocal() as pdb:
+        u2_id_edit = pdb.query(User.id).filter(User.username == 'smoke_user2').scalar()
+
+    # Create project with initial target places AND existing trips (including a private trip of user1)
+    r_pe = client1.post('/api/projects/', json={
+        'name': 'Projeto Edição Completa',
+        'visibility': 'all',
+        'participant_ids': [u2_id_edit],
+        'place_ids': [p_edit_a, p_edit_b],
+        'trip_ids': [t_pub_edit, t_priv_edit],
+    })
+    check('create project with place_ids and trip_ids',
+          r_pe.status_code == 201
+          and {p['place_id'] for p in r_pe.json()['places']} == {p_edit_a, p_edit_b}
+          and {tr['id'] for tr in r_pe.json()['trips']} == {t_pub_edit, t_priv_edit}
+          and r_pe.json()['visited_places'] == 1,
+          r_pe.text[:250])
+    pe_id = r_pe.json()['id']
+
+    # Unmark p_edit_a, then edit places (keep p_edit_a, remove p_edit_b, add p_edit_c):
+    # p_edit_a must preserve is_unmarked=True!
+    client1.post(f'/api/projects/{pe_id}/places/{p_edit_a}/unmark')
+    r_pe_upd = client1.patch(f'/api/projects/{pe_id}', json={
+        'place_ids': [p_edit_a, p_edit_c],
+    })
+    pe_places_map = {p['place_id']: p for p in r_pe_upd.json()['places']} if r_pe_upd.status_code == 200 else {}
+    check('patch project place_ids adds/removes places and preserves is_unmarked',
+          r_pe_upd.status_code == 200
+          and set(pe_places_map.keys()) == {p_edit_a, p_edit_c}
+          and pe_places_map[p_edit_a]['is_unmarked'] is True
+          and pe_places_map[p_edit_c]['is_visited'] is True,
+          str(pe_places_map))
+
+    # Omitting place_ids & trip_ids in PATCH leaves both untouched
+    r_pe_noop = client1.patch(f'/api/projects/{pe_id}', json={'name': 'Projeto Edição Renomeado'})
+    check('patch project without place_ids/trip_ids keeps existing links',
+          r_pe_noop.status_code == 200
+          and {p['place_id'] for p in r_pe_noop.json()['places']} == {p_edit_a, p_edit_c}
+          and {tr['id'] for tr in r_pe_noop.json()['trips']} == {t_pub_edit, t_priv_edit})
+
+    # Participant (user2) edits trip_ids: replaces t_pub_edit with t_u2_edit and tries to probe t_priv_edit.
+    # t_pub_edit is unlinked, t_u2_edit is linked, and user1's hidden t_priv_edit stays intact!
+    r_pe_u2 = client2.patch(f'/api/projects/{pe_id}', json={
+        'trip_ids': [t_u2_edit],
+    })
+    check('participant can assign/unassign visible trips on project',
+          r_pe_u2.status_code == 200
+          and {tr['id'] for tr in r_pe_u2.json()['trips']} == {t_u2_edit},
+          r_pe_u2.text[:250])
+    r_pe_u1_check = client1.get(f'/api/projects/{pe_id}')
+    check('participant editing trip_ids preserves hidden private trip link',
+          r_pe_u1_check.status_code == 200
+          and {tr['id'] for tr in r_pe_u1_check.json()['trips']} == {t_u2_edit, t_priv_edit},
+          str([tr['id'] for tr in r_pe_u1_check.json()['trips']]))
+
+    # User2 cannot link user1's private trip to a brand-new project (IDOR protection)
+    r_pe_idor = client2.post('/api/projects/', json={
+        'name': 'Projeto IDOR Trip',
+        'trip_ids': [t_priv_edit],
+    })
+    check('user cannot link invisible private trip to project',
+          r_pe_idor.status_code == 201 and r_pe_idor.json()['trips'] == [],
+          r_pe_idor.text[:200])
+    client2.delete(f'/api/projects/{r_pe_idor.json()["id"]}')
+
+    # Cleanup
+    client1.delete(f'/api/projects/{pe_id}')
+    client1.delete(f'/api/trips/{t_pub_edit}')
+    client1.delete(f'/api/trips/{t_priv_edit}')
+    client2.delete(f'/api/trips/{t_u2_edit}')
+    with SessionLocal() as pdb:
+        pdb.query(Place).filter(Place.id.in_([p_edit_a, p_edit_b, p_edit_c])).delete(synchronize_session=False)
+        pdb.commit()
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

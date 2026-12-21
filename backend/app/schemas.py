@@ -289,6 +289,7 @@ class ProjectCreate(ProjectBase):
     participant_ids: list[int] = Field(default_factory=list)
     visible_user_ids: list[int] = Field(default_factory=list)
     place_ids: list[int] = Field(default_factory=list)
+    trip_ids: list[int] = Field(default_factory=list)
 
 
 class ProjectUpdate(BaseModel):
@@ -299,6 +300,8 @@ class ProjectUpdate(BaseModel):
     smart_rules: Optional[SmartProjectRules] = None
     participant_ids: Optional[list[int]] = None
     visible_user_ids: Optional[list[int]] = None
+    place_ids: Optional[list[int]] = None
+    trip_ids: Optional[list[int]] = None
 
 
 class ProjectPlaceResponse(BaseModel):
