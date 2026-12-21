@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Route, Search } from 'lucide-react'
+import { Route } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { api } from '@/api'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
@@ -9,6 +9,7 @@ import { TripCard } from '@/components/ui/TripCard'
 import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
+import { ListResultsShell, ListSearchField, ListSelectField } from '@/components/ui/ListFilters'
 import { formatTripTitle } from '@/utils/format'
 import { getTripStatus, type TripStatus } from '@/utils/tripStatus'
 import type { TripListItem } from '@/types'
@@ -61,10 +62,6 @@ export function TripsPage() {
   }, [trips, filters, user])
 
   const hasActiveFilters = filters.query.trim() !== '' || filters.status !== 'todas'
-  const resultCount = t(
-    visibleTrips.length === 1 ? 'filters.results.one' : 'filters.results.other',
-    { count: visibleTrips.length },
-  )
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
@@ -88,79 +85,49 @@ export function TripsPage() {
       ) : (
         <>
           <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="trips-search">
-                {t('trips.searchLabel')}
-              </label>
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-                  aria-hidden="true"
-                />
-                <input
-                  id="trips-search"
-                  type="search"
-                  value={filters.query}
-                  onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
-                  placeholder={t('trips.searchPlaceholder')}
-                  className="input pl-10"
-                />
-              </div>
-            </div>
-            <div className="sm:w-56">
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="trips-sort">
-                {t('trips.sortLabel')}
-              </label>
-              <select
-                id="trips-sort"
-                value={filters.sort}
-                onChange={(e) => setFilters((prev) => ({ ...prev, sort: e.target.value as TripSort }))}
-                className="input"
-              >
-                <option value="recent">{t('places.sortRecent')}</option>
-                <option value="startDate">{t('tripEdit.startDateLabel')}</option>
-                <option value="alpha">{t('places.sortAlpha')}</option>
-              </select>
-            </div>
+            <ListSearchField
+              className="flex-1"
+              id="trips-search"
+              label={t('trips.searchLabel')}
+              placeholder={t('trips.searchPlaceholder')}
+              value={filters.query}
+              onChange={(value) => setFilters((prev) => ({ ...prev, query: value }))}
+            />
+            <ListSelectField<TripSort>
+              className="sm:w-56"
+              id="trips-sort"
+              label={t('trips.sortLabel')}
+              value={filters.sort}
+              onChange={(value) => setFilters((prev) => ({ ...prev, sort: value }))}
+              options={[
+                { value: 'recent', label: t('places.sortRecent') },
+                { value: 'startDate', label: t('tripEdit.startDateLabel') },
+                { value: 'alpha', label: t('places.sortAlpha') },
+              ]}
+            />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <nav className="flex flex-wrap gap-2" aria-label={t('trips.filters')}>
-              {STATUS_FILTERS.map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  className="chip"
-                  data-active={filters.status === f}
-                  onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
-                >
-                  {t(`trips.filter.${f}`)}
-                </button>
-              ))}
-            </nav>
-            {hasActiveFilters && visibleTrips.length > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs tabular-nums text-muted">{resultCount}</span>
-                <button
-                  type="button"
-                  onClick={() => setFilters(DEFAULT_FILTERS)}
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  {t('actions.clearFilters')}
-                </button>
-              </div>
-            )}
-          </div>
-
-          {visibleTrips.length === 0 ? (
-            <div className="card py-8 text-center">
-              <p className="text-sm text-muted">{t('trips.noResults')}</p>
-              <button onClick={() => setFilters(DEFAULT_FILTERS)} className="btn-outline mt-4">
-                {t('actions.clearFilters')}
-              </button>
-            </div>
-          ) : (
+          <ListResultsShell
+            totalCount={visibleTrips.length}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={() => setFilters(DEFAULT_FILTERS)}
+            noResultsMessage={t('trips.noResults')}
+            toolbarLeft={
+              <nav className="flex flex-wrap gap-2" aria-label={t('trips.filters')}>
+                {STATUS_FILTERS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className="chip"
+                    data-active={filters.status === f}
+                    onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
+                  >
+                    {t(`trips.filter.${f}`)}
+                  </button>
+                ))}
+              </nav>
+            }
+          >
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {visibleTrips.map((trip, i) => (
                 <div
@@ -172,7 +139,7 @@ export function TripsPage() {
                 </div>
               ))}
             </div>
-          )}
+          </ListResultsShell>
         </>
       )}
     </PageShell>

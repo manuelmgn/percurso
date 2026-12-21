@@ -10,13 +10,14 @@ import { PlaceRelationBadge } from '@/components/PlaceRelationBadge'
 import { PlaceRelationEditor } from '@/components/PlaceRelationEditor'
 import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
 import { toPlaceMarkers, VisitedPlacesMap } from '@/components/VisitedPlacesMap'
+import { ListResultsShell, ListSearchField, ListSelectField } from '@/components/ui/ListFilters'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/i18n'
 import { checkAndCelebrate } from '@/utils/milestones'
 import { formatHierarchy, formatPlaceType, placeTypeTitle } from '@/utils/format'
 import { PLACE_TYPES, type PlaceOverviewItem, type PlaceRelationInput, type PlaceType } from '@/types'
-import { MapPin, Search } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 
 type StatusFilter = 'all' | 'visited' | 'pending' | 'residence' | 'frequent'
 type SortOrder = 'alpha' | 'most_visited' | 'recent'
@@ -142,10 +143,6 @@ export function PlacesPage() {
   const updateFilters = (patch: Partial<PlacesFilters>) => setFilters((prev) => ({ ...prev, ...patch }))
   const hasActiveFilters =
     filters.query.trim() !== '' || filters.placeType !== '' || filters.status !== 'all'
-  const resultCount = t(
-    visiblePlaces.length === 1 ? 'filters.results.one' : 'filters.results.other',
-    { count: visiblePlaces.length },
-  )
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
@@ -251,104 +248,62 @@ export function PlacesPage() {
           )}
 
           <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="sm:col-span-2 lg:col-span-1">
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-search">
-                {t('places.searchLabel')}
-              </label>
-              <div className="relative">
-                <Search
-                  size={16}
-                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
-                  aria-hidden="true"
-                />
-                <input
-                  id="places-search"
-                  type="search"
-                  value={filters.query}
-                  onChange={(e) => updateFilters({ query: e.target.value })}
-                  placeholder={t('places.searchPlaceholder')}
-                  className="input pl-10"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-type">
-                {t('places.typeLabel')}
-              </label>
-              <select
-                id="places-type"
-                value={filters.placeType}
-                onChange={(e) => updateFilters({ placeType: e.target.value as '' | PlaceType })}
-                className="input"
-              >
-                <option value="">{t('places.typeAll')}</option>
-                {PLACE_TYPES.map((type) => (
-                  <option key={type} value={type} title={placeTypeTitle(type)}>
-                    {formatPlaceType(type)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-status">
-                {t('places.statusLabel')}
-              </label>
-              <select
-                id="places-status"
-                value={filters.status}
-                onChange={(e) => updateFilters({ status: e.target.value as StatusFilter })}
-                className="input"
-              >
-                <option value="all">{t('places.statusAll')}</option>
-                <option value="visited">{t('places.statusVisited')}</option>
-                <option value="pending">{t('places.statusPending')}</option>
-                <option value="residence">{t('places.statusResidence')}</option>
-                <option value="frequent">{t('places.statusFrequent')}</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-sort">
-                {t('places.sortLabel')}
-              </label>
-              <select
-                id="places-sort"
-                value={filters.sort}
-                onChange={(e) => updateFilters({ sort: e.target.value as SortOrder })}
-                className="input"
-              >
-                <option value="alpha">{t('places.sortAlpha')}</option>
-                <option value="most_visited">{t('places.sortMostVisited')}</option>
-                <option value="recent">{t('places.sortRecent')}</option>
-              </select>
-            </div>
+            <ListSearchField
+              className="sm:col-span-2 lg:col-span-1"
+              id="places-search"
+              label={t('places.searchLabel')}
+              placeholder={t('places.searchPlaceholder')}
+              value={filters.query}
+              onChange={(value) => updateFilters({ query: value })}
+            />
+            <ListSelectField<'' | PlaceType>
+              id="places-type"
+              label={t('places.typeLabel')}
+              value={filters.placeType}
+              onChange={(value) => updateFilters({ placeType: value })}
+              options={[
+                { value: '', label: t('places.typeAll') },
+                ...PLACE_TYPES.map((type) => ({
+                  value: type,
+                  label: formatPlaceType(type),
+                  title: placeTypeTitle(type),
+                })),
+              ]}
+            />
+            <ListSelectField<StatusFilter>
+              id="places-status"
+              label={t('places.statusLabel')}
+              value={filters.status}
+              onChange={(value) => updateFilters({ status: value })}
+              options={[
+                { value: 'all', label: t('places.statusAll') },
+                { value: 'visited', label: t('places.statusVisited') },
+                { value: 'pending', label: t('places.statusPending') },
+                { value: 'residence', label: t('places.statusResidence') },
+                { value: 'frequent', label: t('places.statusFrequent') },
+              ]}
+            />
+            <ListSelectField<SortOrder>
+              id="places-sort"
+              label={t('places.sortLabel')}
+              value={filters.sort}
+              onChange={(value) => updateFilters({ sort: value })}
+              options={[
+                { value: 'alpha', label: t('places.sortAlpha') },
+                { value: 'most_visited', label: t('places.sortMostVisited') },
+                { value: 'recent', label: t('places.sortRecent') },
+              ]}
+            />
           </div>
 
-          {hasActiveFilters && visiblePlaces.length > 0 && (
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs tabular-nums text-muted">{resultCount}</span>
-              <button
-                type="button"
-                onClick={() => setFilters(DEFAULT_FILTERS)}
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                {t('actions.clearFilters')}
-              </button>
-            </div>
-          )}
-
-          {visiblePlaces.length === 0 ? (
-            <div className="card py-8 text-center">
-              <p className="text-sm text-muted">
-                {t('places.noResults')}
-              </p>
-              <button onClick={() => setFilters(DEFAULT_FILTERS)} className="btn-outline mt-4">
-                {t('actions.clearFilters')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {paginatedPlaces.map((place) => {
+          <ListResultsShell
+            totalCount={visiblePlaces.length}
+            hasActiveFilters={hasActiveFilters}
+            onClearFilters={() => setFilters(DEFAULT_FILTERS)}
+            noResultsMessage={t('places.noResults')}
+          >
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {paginatedPlaces.map((place) => {
                 const status = placeStatus(place)
                 return (
                   <Link key={place.id} to={`/lugares/${place.id}`} className="card block">
@@ -377,15 +332,14 @@ export function PlacesPage() {
                   </Link>
                 )
               })}
-              </div>
-              <Pagination
-                page={safePage}
-                pageSize={pageSize}
-                totalItems={visiblePlaces.length}
-                onPageChange={handlePageChange}
-              />
-            </>
-          )}
+            </div>
+            <Pagination
+              page={safePage}
+              pageSize={pageSize}
+              totalItems={visiblePlaces.length}
+              onPageChange={handlePageChange}
+            />
+          </ListResultsShell>
         </>
       )}
     </PageShell>
