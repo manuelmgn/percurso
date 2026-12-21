@@ -124,7 +124,7 @@ export function SmartProjectRulesEditor({
     rules.year_from !== null && rules.year_to !== null && rules.year_from > rules.year_to
 
   return (
-    <div className="space-y-5 border-t border-line pt-4">
+    <div className="space-y-5">
       <div>
         <h2 className="font-display text-base font-semibold text-ink">
           {t('smartProjects.rulesTitle')}
@@ -132,24 +132,61 @@ export function SmartProjectRulesEditor({
         <p className="mt-0.5 text-xs text-muted">{t('smartProjects.rulesHint')}</p>
       </div>
 
-      {/* Group by / display granularity */}
-      <div>
-        <label className="mb-1.5 block text-sm font-medium" htmlFor="smart-group-by">
-          {t('smartProjects.groupByLabel')}
-        </label>
-        <select
-          id="smart-group-by"
-          value={rules.group_by}
-          onChange={(e) => update({ group_by: e.target.value as SmartGroupBy })}
-          className="input"
-        >
-          {GROUP_BY_OPTIONS.map((opt) => (
-            <option key={opt} value={opt}>
-              {t(`smartProjects.groupBy.${opt}`)}
-            </option>
-          ))}
-        </select>
+      {/* Group by + year range in a compact responsive row */}
+      <div className="grid gap-4 sm:grid-cols-12">
+        <div className="sm:col-span-6">
+          <label className="mb-1 block text-sm font-medium" htmlFor="smart-group-by">
+            {t('smartProjects.groupByLabel')}
+          </label>
+          <select
+            id="smart-group-by"
+            value={rules.group_by}
+            onChange={(e) => update({ group_by: e.target.value as SmartGroupBy })}
+            className="input"
+          >
+            {GROUP_BY_OPTIONS.map((opt) => (
+              <option key={opt} value={opt}>
+                {t(`smartProjects.groupBy.${opt}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-3">
+          <label className="mb-1 block text-sm font-medium" htmlFor="smart-year-from">
+            {t('smartProjects.yearFrom')}
+          </label>
+          <input
+            id="smart-year-from"
+            type="number"
+            min={1900}
+            max={2100}
+            placeholder="2020"
+            value={rules.year_from ?? ''}
+            onChange={(e) => update({ year_from: parseYear(e.target.value) })}
+            className="input"
+          />
+        </div>
+        <div className="sm:col-span-3">
+          <label className="mb-1 block text-sm font-medium" htmlFor="smart-year-to">
+            {t('smartProjects.yearTo')}
+          </label>
+          <input
+            id="smart-year-to"
+            type="number"
+            min={1900}
+            max={2100}
+            placeholder="2026"
+            value={rules.year_to ?? ''}
+            onChange={(e) => update({ year_to: parseYear(e.target.value) })}
+            className="input"
+          />
+        </div>
       </div>
+      {yearsInvalid ? (
+        <p className="-mt-3 text-xs text-red-600 dark:text-red-400">{t('smartProjects.yearsInvalid')}</p>
+      ) : (
+        <p className="-mt-3 text-xs text-muted">{t('smartProjects.yearsHint')}</p>
+      )}
 
       {/* Geographic scopes (OR across chips) */}
       <div className="space-y-2">
@@ -357,50 +394,8 @@ export function SmartProjectRulesEditor({
         </div>
       </div>
 
-      {/* Year range */}
-      <div className="space-y-2">
-        <span className="block text-sm font-medium">{t('smartProjects.yearsLabel')}</span>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-xs text-muted" htmlFor="smart-year-from">
-              {t('smartProjects.yearFrom')}
-            </label>
-            <input
-              id="smart-year-from"
-              type="number"
-              min={1900}
-              max={2100}
-              placeholder="2020"
-              value={rules.year_from ?? ''}
-              onChange={(e) => update({ year_from: parseYear(e.target.value) })}
-              className="input"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-muted" htmlFor="smart-year-to">
-              {t('smartProjects.yearTo')}
-            </label>
-            <input
-              id="smart-year-to"
-              type="number"
-              min={1900}
-              max={2100}
-              placeholder="2026"
-              value={rules.year_to ?? ''}
-              onChange={(e) => update({ year_to: parseYear(e.target.value) })}
-              className="input"
-            />
-          </div>
-        </div>
-        {yearsInvalid ? (
-          <p className="text-xs text-red-600 dark:text-red-400">{t('smartProjects.yearsInvalid')}</p>
-        ) : (
-          <p className="text-xs text-muted">{t('smartProjects.yearsHint')}</p>
-        )}
-      </div>
-
       {/* Place types */}
-      <div className="space-y-2">
+      <div className="space-y-2 border-t border-line pt-5">
         <span className="block text-sm font-medium">{t('smartProjects.placeTypesLabel')}</span>
         <p className="text-xs text-muted">{t('smartProjects.placeTypesHint')}</p>
         <div className="flex flex-wrap gap-2">

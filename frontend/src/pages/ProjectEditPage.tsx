@@ -176,133 +176,148 @@ export function ProjectEditPage() {
         )}
       </div>
 
-      <div className="card w-full max-w-3xl">
-        <ErrorBanner className="mb-4" message={error} />
+      <div className="w-full max-w-6xl space-y-4">
+        <ErrorBanner message={error} />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {!isEdit && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setIsSmart(false)}
-                aria-pressed={!isSmart}
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
-                  !isSmart
-                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
-                    : 'border-line bg-bg/50 hover:border-primary/40'
-                }`}
-              >
-                <FolderKanban size={20} className={!isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
-                <div>
-                  <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeNormal')}</p>
-                  <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeNormalDesc')}</p>
+        <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          {/* Primary content column */}
+          <div className="space-y-6 lg:col-span-8">
+            <div className="card space-y-5">
+              {!isEdit && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsSmart(false)}
+                    aria-pressed={!isSmart}
+                    className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                      !isSmart
+                        ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                        : 'border-line bg-bg/50 hover:border-primary/40'
+                    }`}
+                  >
+                    <FolderKanban size={20} className={!isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
+                    <div>
+                      <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeNormal')}</p>
+                      <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeNormalDesc')}</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSmart(true)}
+                    aria-pressed={isSmart}
+                    className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                      isSmart
+                        ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                        : 'border-line bg-bg/50 hover:border-primary/40'
+                    }`}
+                  >
+                    <Sparkles size={20} className={isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
+                    <div>
+                      <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeSmart')}</p>
+                      <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeSmartDesc')}</p>
+                    </div>
+                  </button>
                 </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsSmart(true)}
-                aria-pressed={isSmart}
-                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
-                  isSmart
-                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
-                    : 'border-line bg-bg/50 hover:border-primary/40'
-                }`}
-              >
-                <Sparkles size={20} className={isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
-                <div>
-                  <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeSmart')}</p>
-                  <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeSmartDesc')}</p>
-                </div>
-              </button>
-            </div>
-          )}
+              )}
 
-          <div>
-            <label className="mb-1 block text-sm font-medium" htmlFor="name">{t('projectEdit.nameLabel')}</label>
-            <input
-              id="name"
-              type="text"
-              required
-              maxLength={255}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium" htmlFor="description">{t('projectEdit.descriptionLabel')}</label>
-            <textarea
-              id="description"
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="input"
-            />
-          </div>
-
-          {isSmart && (
-            <SmartProjectRulesEditor
-              rules={smartRules}
-              onChange={setSmartRules}
-              allUsers={allUsers}
-              savedCompanions={savedCompanions}
-              options={smartOptions}
-            />
-          )}
-
-          <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
-            <VisibilitySelect prefix="projectEdit" value={visibility} onChange={setVisibility} />
-            {mixedTypes ? (
               <div>
-                <label className="mb-1 block text-sm font-medium">{t('projectEdit.mapModeLabel')}</label>
-                <p className="rounded-lg border border-line bg-line/40 px-4 py-2 text-sm text-muted">
-                  {t('projectEdit.mapModeMixedTypes')}
-                </p>
-              </div>
-            ) : (
-              <div>
-                <label className="mb-1 block text-sm font-medium" htmlFor="map_mode">{t('projectEdit.mapModeLabel')}</label>
-                <select
-                  id="map_mode"
-                  value={mapMode}
-                  onChange={(e) => setMapMode(e.target.value as MapMode)}
+                <label className="mb-1 block text-sm font-medium" htmlFor="name">{t('projectEdit.nameLabel')}</label>
+                <input
+                  id="name"
+                  type="text"
+                  required
+                  maxLength={255}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   className="input"
-                >
-                  <option value="points">{t('projectEdit.mapModePoints')}</option>
-                  <option value="polygons">{t('projectEdit.mapModePolygons')}</option>
-                  {(!isEdit || isSmart) && <option value="auto">{t('projectEdit.mapModeAuto')}</option>}
-                </select>
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium" htmlFor="description">{t('projectEdit.descriptionLabel')}</label>
+                <textarea
+                  id="description"
+                  rows={5}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="input"
+                />
+              </div>
+            </div>
+
+            {isSmart && (
+              <div className="card">
+                <SmartProjectRulesEditor
+                  rules={smartRules}
+                  onChange={setSmartRules}
+                  allUsers={allUsers}
+                  savedCompanions={savedCompanions}
+                  options={smartOptions}
+                />
               </div>
             )}
           </div>
 
-          {visibility === 'specific' && (
-            <VisibleUsersField
-              prefix="projectEdit"
-              users={users}
-              selectedIds={visibleUserIds}
-              onToggle={(uid) => setVisibleUserIds((prev) => toggleId(prev, uid))}
-            />
-          )}
+          {/* Sticky sidebar settings + actions */}
+          <div className="space-y-6 lg:sticky lg:top-6 lg:col-span-4">
+            <div className="card space-y-5">
+              <div>
+                {mixedTypes ? (
+                  <div>
+                    <label className="mb-1 block text-sm font-medium">{t('projectEdit.mapModeLabel')}</label>
+                    <p className="rounded-lg border border-line bg-line/40 px-4 py-2 text-sm text-muted">
+                      {t('projectEdit.mapModeMixedTypes')}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block text-sm font-medium" htmlFor="map_mode">{t('projectEdit.mapModeLabel')}</label>
+                    <select
+                      id="map_mode"
+                      value={mapMode}
+                      onChange={(e) => setMapMode(e.target.value as MapMode)}
+                      className="input"
+                    >
+                      <option value="points">{t('projectEdit.mapModePoints')}</option>
+                      <option value="polygons">{t('projectEdit.mapModePolygons')}</option>
+                      {(!isEdit || isSmart) && <option value="auto">{t('projectEdit.mapModeAuto')}</option>}
+                    </select>
+                  </div>
+                )}
+              </div>
 
-          <div className="border-t border-line pt-4">
-            <label className="mb-1 block text-sm font-medium">{t('projectEdit.participantsLabel')}</label>
-            <PillChecklist
-              items={users.map((u) => ({ id: u.id, label: u.username }))}
-              selectedIds={participantIds}
-              onToggle={(uid) => setParticipantIds((prev) => toggleId(prev, uid))}
-              emptyMessage={t('projectEdit.noOtherUsers')}
-            />
-          </div>
+              <div className="border-t border-line pt-5">
+                <label className="mb-1 block text-sm font-medium">{t('projectEdit.participantsLabel')}</label>
+                <PillChecklist
+                  items={users.map((u) => ({ id: u.id, label: u.username }))}
+                  selectedIds={participantIds}
+                  onToggle={(uid) => setParticipantIds((prev) => toggleId(prev, uid))}
+                  emptyMessage={t('projectEdit.noOtherUsers')}
+                />
+              </div>
 
-          <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
-            <button type="submit" disabled={isSubmitting || yearsInvalid} className="btn-primary w-full sm:w-auto">
-              {isSubmitting ? t('projectEdit.saving') : t('actions.save')}
-            </button>
-            <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto">
-              {t('actions.cancel')}
-            </button>
+              <div className="space-y-4 border-t border-line pt-5">
+                <VisibilitySelect prefix="projectEdit" value={visibility} onChange={setVisibility} />
+
+                {visibility === 'specific' && (
+                  <VisibleUsersField
+                    prefix="projectEdit"
+                    users={users}
+                    selectedIds={visibleUserIds}
+                    onToggle={(uid) => setVisibleUserIds((prev) => toggleId(prev, uid))}
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 border-t border-line pt-5 sm:flex-row lg:flex-col xl:flex-row">
+                <button type="submit" disabled={isSubmitting || yearsInvalid} className="btn-primary w-full sm:w-auto lg:w-full xl:flex-1">
+                  {isSubmitting ? t('projectEdit.saving') : t('actions.save')}
+                </button>
+                <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto lg:w-full xl:flex-1">
+                  {t('actions.cancel')}
+                </button>
+              </div>
+            </div>
           </div>
         </form>
       </div>
