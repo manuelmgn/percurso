@@ -189,7 +189,7 @@ export function SmartProjectRulesEditor({
       )}
 
       {/* Geographic scopes (OR across chips) */}
-      <div className="space-y-2">
+      <div className="space-y-2 border-t border-line pt-5">
         <label className="block text-sm font-medium" htmlFor="smart-scope-value">
           {t('smartProjects.scopesLabel')}
         </label>
@@ -290,7 +290,7 @@ export function SmartProjectRulesEditor({
       </div>
 
       {/* People & external companions */}
-      <div className="space-y-3">
+      <div className="space-y-3 border-t border-line pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-medium">{t('smartProjects.peopleLabel')}</span>
           {totalPeopleSelected >= 2 && (
