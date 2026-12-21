@@ -552,6 +552,8 @@
   "login.submitting": "A entrar...",
   "login.loginButton": "Entrar",
   "login.error": "Erro ao iniciar sessão",
+  "map.fullscreen": "Ecrã inteiro",
+  "map.exitFullscreen": "Fechar mapa",
   "map.loading": "A carregar o mapa...",
   "map.ariaLabel": "Mapa",
   "map.popup.viewPage": "Ver ficha",

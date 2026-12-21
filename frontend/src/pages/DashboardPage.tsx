@@ -4,7 +4,7 @@ import { ArrowRight, PinIcon } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { api, ApiError } from '@/api'
-import { MapView, type MapMarker } from '@/components/MapView'
+import { toPlaceMarkers, VisitedPlacesMap } from '@/components/VisitedPlacesMap'
 import { TripCard } from '@/components/ui/TripCard'
 import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
@@ -12,7 +12,7 @@ import { Header } from '@/components/Header'
 import { PageShell } from '@/components/PageShell'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { ProgressGoal } from '@/components/ui/ProgressGoal'
-import { entityDetailPath, formatPlaceType, formatTripDateRange, formatTripTitle, placeTypeTitle } from '@/utils/format'
+import { entityDetailPath, formatTripDateRange, formatTripTitle } from '@/utils/format'
 import { getTripStatus } from '@/utils/tripStatus'
 import type { Pin, PinEntityType, Place, ProjectListItem, StatsResponse, TripListItem } from '@/types'
 import { useApiResource } from '@/hooks/useApiResource'
@@ -81,21 +81,7 @@ export function DashboardPage() {
 
   const isLoading = tripsLoading || projectsLoading || placesLoading || pinsLoading
   const error = tripsError || projectsError || placesError || pinsError
-  const visitedMarkers = useMemo(
-    () =>
-      visitedPlaces.map(
-        (place): MapMarker => ({
-          id: place.id,
-          lat: place.lat,
-          lon: place.lon,
-          title: place.name,
-          subtitle: formatPlaceType(place.place_type),
-          subtitleTitle: placeTypeTitle(place.place_type),
-          href: `/lugares/${place.id}`,
-        })
-      ),
-    [visitedPlaces]
-  )
+  const visitedMarkers = useMemo(() => toPlaceMarkers(visitedPlaces), [visitedPlaces])
 
   // Next trip: the visible planned trip with the nearest future start date.
   const nextTrip = useMemo(() => {
@@ -227,17 +213,10 @@ export function DashboardPage() {
       <section className="grid gap-6 lg:grid-cols-12">
         {hasMap && (
           <>
-            <div className="relative isolate h-[260px] overflow-hidden rounded-card shadow-card md:h-[390px] lg:col-span-8 lg:h-full lg:min-h-[390px] dark:border dark:border-line dark:shadow-none">
-              <MapView
-                height="100%"
-                markers={visitedMarkers}
-              />
-              <Link
-                to="/lugares"
-                className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-pill bg-surface px-4 py-2 text-sm font-semibold text-primary shadow-pop"
-              >
-                {t('dashboard.viewPlaces')} <ArrowRight size={14} aria-hidden="true" />
-              </Link>
+            <VisitedPlacesMap
+              markers={visitedMarkers}
+              className="h-[260px] md:h-[390px] lg:col-span-8 lg:h-full lg:min-h-[390px]"
+            >
               {nextTrip && (
                 <Link
                   to={`/viagens/${nextTrip.id}`}
@@ -255,7 +234,7 @@ export function DashboardPage() {
                   </p>
                 </Link>
               )}
-            </div>
+            </VisitedPlacesMap>
             {/* On phones the next-trip card sits below the map instead of
                 covering it. */}
             {nextTrip && (

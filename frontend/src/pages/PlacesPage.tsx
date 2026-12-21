@@ -8,6 +8,7 @@ import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
 import { PlaceRelationBadge } from '@/components/PlaceRelationBadge'
 import { PlaceRelationEditor } from '@/components/PlaceRelationEditor'
 import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
+import { toPlaceMarkers, VisitedPlacesMap } from '@/components/VisitedPlacesMap'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/i18n'
@@ -59,6 +60,11 @@ export function PlacesPage() {
   // Filters are remembered per user, so they survive sessions without leaking
   // to other users of the same device (shared hook).
   const [filters, setFilters] = usePersistentFilters<PlacesFilters>('lugares:filters', user?.id, DEFAULT_FILTERS)
+
+  const visitedMarkers = useMemo(
+    () => toPlaceMarkers(places.filter(isPlaceVisited)),
+    [places],
+  )
 
   const existingRelation = useMemo(
     () => (pickedPlace ? places.find((p) => p.id === pickedPlace.id)?.relation ?? null : null),
@@ -210,6 +216,10 @@ export function PlacesPage() {
         )
       ) : (
         <>
+          {visitedMarkers.length > 0 && (
+            <VisitedPlacesMap markers={visitedMarkers} className="h-[260px] md:h-[360px]" />
+          )}
+
           <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2 lg:col-span-1">
               <label className="mb-1 block text-xs font-medium text-muted" htmlFor="places-search">
