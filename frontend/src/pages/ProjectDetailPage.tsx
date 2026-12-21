@@ -12,6 +12,11 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
 import { PageShell } from '@/components/PageShell'
 import type { BulkImportLine, PlaceSearchResult, PlaceType, Project } from '@/types'
+
+// UI-only row state: `skipped` marks an ambiguous line the user explicitly
+// chose not to import ("Nenhuma"), kept on the row so filtered batches never
+// shift indices.
+type BulkImportRow = BulkImportLine & { skipped?: boolean }
 import { PLACE_TYPES, isPolygonMode } from '@/types'
 import { formatHierarchy, formatPlaceType, formatTripTitle, formatDate as formatUserDate, placeTypeTitle, visibilityLabelKey } from '@/utils/format'
 import { useAuth } from '@/context/AuthContext'
@@ -94,7 +99,7 @@ export function ProjectDetailPage() {
   const [bulkText, setBulkText] = useState('')
   // '' = mixed types; otherwise every line is assumed to be of this type
   const [bulkType, setBulkType] = useState<PlaceType | ''>('')
-  const [bulkLines, setBulkLines] = useState<BulkImportLine[] | null>(null)
+  const [bulkLines, setBulkLines] = useState<BulkImportRow[] | null>(null)
   // Indices of ambiguous lines where a bulk "select all of type" action found
   // several candidates of that type — highlighted for manual choice.
   const [bulkConflicts, setBulkConflicts] = useState<Set<number>>(new Set())
@@ -299,7 +304,23 @@ export function ProjectDetailPage() {
 
   const handleSelectCandidate = (lineIndex: number, candidate: PlaceSearchResult) => {
     setBulkLines((prev) =>
-      prev ? prev.map((l, i) => (i === lineIndex ? { ...l, selected: candidate } : l)) : prev
+      prev
+        ? prev.map((l, i) => (i === lineIndex ? { ...l, selected: candidate, skipped: false } : l))
+        : prev,
+    )
+    setBulkConflicts((prev) => {
+      if (!prev.has(lineIndex)) return prev
+      const next = new Set(prev)
+      next.delete(lineIndex)
+      return next
+    })
+  }
+
+  const handleSelectNone = (lineIndex: number) => {
+    setBulkLines((prev) =>
+      prev
+        ? prev.map((l, i) => (i === lineIndex ? { ...l, selected: null, skipped: true } : l))
+        : prev,
     )
     setBulkConflicts((prev) => {
       if (!prev.has(lineIndex)) return prev
@@ -317,7 +338,7 @@ export function ProjectDetailPage() {
     const conflicts = new Set(bulkConflicts)
     setBulkLines(
       bulkLines.map((line, i) => {
-        if (line.status !== 'ambiguous' || line.selected) return line
+        if (line.status !== 'ambiguous' || line.selected || line.skipped) return line
         const ofType = line.candidates.filter((c) => c.place_type === type)
         if (ofType.length === 1) {
           conflicts.delete(i)
@@ -331,7 +352,7 @@ export function ProjectDetailPage() {
   }
 
   const hasUnresolvedAmbiguous =
-    bulkLines?.some((l) => l.status === 'ambiguous' && !l.selected) ?? false
+    bulkLines?.some((l) => l.status === 'ambiguous' && !l.selected && !l.skipped) ?? false
 
   // Types present among candidates of ambiguous lines still pending a choice,
   // with the number of lines each type could auto-resolve (exactly 1 candidate).
@@ -339,7 +360,7 @@ export function ProjectDetailPage() {
     if (!bulkLines) return []
     const counts = new Map<PlaceType, number>()
     for (const line of bulkLines) {
-      if (line.status !== 'ambiguous' || line.selected) continue
+      if (line.status !== 'ambiguous' || line.selected || line.skipped) continue
       const byType = new Map<PlaceType, number>()
       for (const c of line.candidates) byType.set(c.place_type, (byType.get(c.place_type) ?? 0) + 1)
       for (const [type, n] of byType) {
@@ -350,9 +371,10 @@ export function ProjectDetailPage() {
     return [...counts].map(([type, count]) => ({ type, count }))
   }, [bulkLines])
 
-  // Lines with no candidate at all, summarised above the confirm button
+  // Lines with no candidate at all, plus lines explicitly skipped with
+  // "Nenhuma", summarised above the confirm button.
   const bulkNotFound = useMemo(
-    () => bulkLines?.filter((l) => l.status === 'not_found').map((l) => l.line) ?? [],
+    () => bulkLines?.filter((l) => l.status === 'not_found' || l.skipped).map((l) => l.line) ?? [],
     [bulkLines],
   )
 
@@ -361,7 +383,7 @@ export function ProjectDetailPage() {
     setActionError('')
     setIsImportingBulk(true)
 
-    const selectedLines = bulkLines.filter((l) => l.selected)
+    const selectedLines = bulkLines.filter((l) => l.selected && !l.skipped)
     if (selectedLines.length === 0) {
       setBulkLines(null)
       setBulkText('')
@@ -377,7 +399,9 @@ export function ProjectDetailPage() {
       let latestProject: Project | null = null
       for (let start = 0; start < selectedLines.length; start += CONFIRM_BATCH_SIZE) {
         if (!mountedRef.current) return
-        const batch = selectedLines.slice(start, start + CONFIRM_BATCH_SIZE)
+        const batch: BulkImportLine[] = selectedLines
+          .slice(start, start + CONFIRM_BATCH_SIZE)
+          .map(({ skipped: _skipped, ...rest }) => rest)
         const isLastBatch = start + CONFIRM_BATCH_SIZE >= selectedLines.length
         latestProject = await runBatchWithRetry(
           () => api.projects.bulkImportConfirm(projectId, batch, isLastBatch),
@@ -710,7 +734,17 @@ export function ProjectDetailPage() {
                                 <span><CandidateLabel result={candidate} /></span>
                               </label>
                             ))}
-                            {!line.selected && (
+                            <label className="flex items-center gap-2 text-sm text-muted">
+                              <input
+                                type="radio"
+                                name={`bulk-line-${index}`}
+                                checked={Boolean(line.skipped)}
+                                onChange={() => handleSelectNone(index)}
+                                className="h-4 w-4 border-line text-primary-600 focus:ring-primary"
+                              />
+                              <span>{t('bulkImport.noneOption')}</span>
+                            </label>
+                            {!line.selected && !line.skipped && (
                               <p className="text-xs text-amber-600 dark:text-amber-400">
                                 {bulkConflicts.has(index)
                                   ? t('bulkImport.conflict')

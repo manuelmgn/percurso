@@ -351,6 +351,7 @@
   "bulkImport.selectAllTitle": "Seleciona o candidato deste tipo nas linhas em que só há um",
   "bulkImport.conflict": "Há vários candidatos deste tipo — escolhe manualmente.",
   "bulkImport.chooseOption": "Escolhe uma opção para importar esta linha.",
+  "bulkImport.noneOption": "Nenhuma (não importar)",
   "bulkImport.notFound": "Não encontrado — não será importado",
   "bulkImport.notFoundOne": "Não encontrado — não será importado:",
   "bulkImport.notFoundMany": "Não encontrados ({count}) — não serão importados:",
