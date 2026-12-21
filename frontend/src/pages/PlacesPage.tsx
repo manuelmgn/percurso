@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@/api'
 import { PageShell } from '@/components/PageShell'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { CreateButton } from '@/components/ui/CreateButton'
 import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
+import { Pagination } from '@/components/ui/Pagination'
 import { PlaceRelationBadge } from '@/components/PlaceRelationBadge'
 import { PlaceRelationEditor } from '@/components/PlaceRelationEditor'
 import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
@@ -60,6 +61,22 @@ export function PlacesPage() {
   // Filters are remembered per user, so they survive sessions without leaking
   // to other users of the same device (shared hook).
   const [filters, setFilters] = usePersistentFilters<PlacesFilters>('lugares:filters', user?.id, DEFAULT_FILTERS)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
+  )
+  const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const pageSize = isDesktop ? 50 : 20
+
+  // Any filter or breakpoint change restarts the listing on the first page.
+  useEffect(() => setPage(1), [filters, pageSize])
 
   const visitedMarkers = useMemo(
     () => toPlaceMarkers(places.filter(isPlaceVisited)),
@@ -108,6 +125,19 @@ export function PlacesPage() {
         return filtered.sort((a, b) => a.name.localeCompare(b.name, 'pt'))
     }
   }, [places, filters])
+
+  const totalPages = Math.max(1, Math.ceil(visiblePlaces.length / pageSize))
+  const safePage = Math.min(page, totalPages)
+  const paginatedPlaces = useMemo(
+    () => visiblePlaces.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [visiblePlaces, safePage, pageSize],
+  )
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage)
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+  }
 
   const updateFilters = (patch: Partial<PlacesFilters>) => setFilters((prev) => ({ ...prev, ...patch }))
   const hasActiveFilters =
@@ -316,8 +346,9 @@ export function PlacesPage() {
               </button>
             </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {visiblePlaces.map((place) => {
+            <>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {paginatedPlaces.map((place) => {
                 const status = placeStatus(place)
                 return (
                   <Link key={place.id} to={`/lugares/${place.id}`} className="card block">
@@ -346,7 +377,14 @@ export function PlacesPage() {
                   </Link>
                 )
               })}
-            </div>
+              </div>
+              <Pagination
+                page={safePage}
+                pageSize={pageSize}
+                totalItems={visiblePlaces.length}
+                onPageChange={handlePageChange}
+              />
+            </>
           )}
         </>
       )}
