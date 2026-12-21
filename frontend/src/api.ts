@@ -78,7 +78,7 @@ function invalidateCaches(...pathPrefixes: string[]): void {
 
 /** GET cache families touched by a mutation under each API resource. */
 const INVALIDATION_BY_RESOURCE: Record<string, string[]> = {
-  trips: ['/api/trips', '/api/immich/trips', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins', '/api/me/companions'],
+  trips: ['/api/trips', '/api/immich', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins', '/api/me/companions'],
   photos: ['/api/trips', '/api/projects', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public'],
   projects: ['/api/projects', '/api/trips', '/api/places', '/api/stats', '/api/search', '/api/activities', '/api/users/public', '/api/pins'],
   places: ['/api/places', '/api/projects', '/api/stats', '/api/search', '/api/users/public'],

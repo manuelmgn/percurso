@@ -14,6 +14,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react'
 import { api } from '@/api'
 import { useAuth } from '@/context/AuthContext'
@@ -67,7 +68,25 @@ function loadLimboDrafts(userId: number | undefined): StagedTripDraft[] {
     const raw = localStorage.getItem(storageKey(userId))
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object' && typeof d.albumId === 'string'))
+      .map((d) => ({
+        albumId: String(d.albumId),
+        albumName: String(d.albumName ?? ''),
+        thumbnailUrl: typeof d.thumbnailUrl === 'string' ? d.thumbnailUrl : null,
+        assetCount: Number(d.assetCount ?? 0),
+        included: d.included !== false,
+        title: String(d.title ?? ''),
+        startDate: String(d.startDate ?? ''),
+        endDate: String(d.endDate ?? ''),
+        notes: String(d.notes ?? ''),
+        visibility: d.visibility === 'private' ? 'private' : 'all',
+        companionsText: String(d.companionsText ?? ''),
+        coverImmichAssetId: typeof d.coverImmichAssetId === 'string' ? d.coverImmichAssetId : null,
+        places: Array.isArray(d.places) ? (d.places as StagedPlace[]) : [],
+        suggestionsLoaded: Boolean(d.suggestionsLoaded),
+      }))
   } catch {
     return []
   }
@@ -506,11 +525,15 @@ export function ImmichBatchImportPage() {
                               ? ` · ${formatDate(album.start_date, user)}`
                               : ''}
                         </p>
-                        {album.linked_trip_id && (
+                        {isStaged ? (
+                          <span className="mt-1 inline-block rounded-full bg-primary-tint px-2 py-0.5 text-[11px] font-medium text-primary">
+                            {t('immichImport.inReviewBadge')}
+                          </span>
+                        ) : album.linked_trip_id ? (
                           <span className="mt-1 inline-block rounded-full border border-line bg-fill px-2 py-0.5 text-[11px] font-medium text-muted">
                             {t('trip.immichAlreadyLinked')}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </button>
                   )
@@ -783,10 +806,23 @@ export function ImmichBatchImportPage() {
                           {draft.places.map((p) => (
                             <span
                               key={p.id}
-                              className="inline-flex items-center gap-1 rounded-full border border-line bg-fill px-2.5 py-0.5 text-xs text-ink"
+                              className="inline-flex items-center gap-1 rounded-full border border-line bg-fill py-0.5 pl-2.5 pr-1 text-xs text-ink"
                             >
                               <MapPin size={11} className="text-primary" aria-hidden="true" />
-                              {p.name}
+                              <span>{p.name}</span>
+                              <button
+                                type="button"
+                                disabled={isCreating}
+                                onClick={() =>
+                                  updateDraft(draft.albumId, {
+                                    places: draft.places.filter((x) => x.id !== p.id),
+                                  })
+                                }
+                                aria-label={t('tripStops.remove', { name: p.name })}
+                                className="grid h-4 w-4 place-items-center rounded-full text-muted hover:bg-line hover:text-ink"
+                              >
+                                <X size={10} aria-hidden="true" />
+                              </button>
                             </span>
                           ))}
                         </div>

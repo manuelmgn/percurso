@@ -242,6 +242,7 @@
   "immichImport.selectedCount.other": "{count} álbuns selecionados",
   "immichImport.prepareReview": "Preparar revisão ({count})",
   "immichImport.resumeLimbo": "Tens {count} rascunhos guardados em revisão. Continuar revisão",
+  "immichImport.inReviewBadge": "Em revisão",
   "immichImport.limboNotice": "Modo de revisão: nenhuma viagem foi criada ainda. Os rascunhos ficam guardados localmente até confirmares ou descartares.",
   "immichImport.bulkVisibility": "Visibilidade para todos",
   "immichImport.bulkApply": "Aplicar a todos",

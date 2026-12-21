@@ -81,6 +81,7 @@ export function TripEditPage() {
       places, participantIds, visibleUserIds, projectIds,
       externalLinks, linkDraft, pendingPhotoCount: pendingPhotos.length,
       immichAlbumId: selectedImmichAlbum?.id ?? null,
+      coverImmichAssetId,
     },
     isLoading,
     isSubmitting,

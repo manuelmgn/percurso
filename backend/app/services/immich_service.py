@@ -616,6 +616,17 @@ async def get_album_preview(
 
     thumb_id = data.get("albumThumbnailAssetId")
     thumb_asset_id = str(thumb_id) if thumb_id and is_valid_id(str(thumb_id)) else None
+    if thumb_asset_id and not any(a["id"] == thumb_asset_id for a in preview_assets):
+        preview_assets.insert(
+            0,
+            {
+                "id": thumb_asset_id,
+                "thumbnail_url": f"/api/immich/assets/{thumb_asset_id}/thumbnail?size=thumbnail",
+                "preview_url": f"/api/immich/assets/{thumb_asset_id}/thumbnail?size=preview",
+                "taken_at": None,
+            },
+        )
+        preview_assets = preview_assets[:12]
 
     return {
         "id": str(data.get("id") or album_id),
