@@ -153,7 +153,7 @@ export function DashboardPage() {
     [trips, currentYear],
   )
   const activeProjects = useMemo(
-    () => projects.filter((p) => p.progress_percent < 100).length,
+    () => projects.filter((p) => !p.is_smart && p.progress_percent < 100).length,
     [projects],
   )
   const regionCount = useMemo(
@@ -164,7 +164,7 @@ export function DashboardPage() {
     [stats, visitedPlaces],
   )
   const completedProjectsCount = useMemo(
-    () => projects.filter((p) => p.progress_percent === 100).length,
+    () => projects.filter((p) => !p.is_smart && p.progress_percent === 100).length,
     [projects],
   )
 
@@ -338,11 +338,26 @@ export function DashboardPage() {
                 {topProjects.map((project) => (
                   <li key={project.id} className="group relative">
                     <Link to={`/projetos/${project.id}`} className="block rounded-xl p-2 transition-colors hover:bg-line/40 dark:hover:bg-fill/40">
-                      <p className="pr-8 font-medium text-ink">{project.name}</p>
-                      <div className="mt-2"><ProgressBar percent={project.progress_percent} heightClass="h-2" /></div>
-                      <p className="mt-1 text-xs text-muted">
-                        {t('projects.progressText', { visited: project.visited_places, total: project.total_places })}
-                      </p>
+                      <div className="flex items-center gap-2 pr-8">
+                        <p className="truncate font-medium text-ink">{project.name}</p>
+                        {project.is_smart && (
+                          <span className="shrink-0 rounded-full bg-primary-tint px-2 py-0.5 text-[11px] font-medium text-primary">
+                            {t('projects.smartBadge')}
+                          </span>
+                        )}
+                      </div>
+                      {project.is_smart ? (
+                        <p className="mt-1 text-xs text-muted">
+                          {t('projects.smartSubtitle')}
+                        </p>
+                      ) : (
+                        <>
+                          <div className="mt-2"><ProgressBar percent={project.progress_percent} heightClass="h-2" /></div>
+                          <p className="mt-1 text-xs text-muted">
+                            {t('projects.progressText', { visited: project.visited_places, total: project.total_places })}
+                          </p>
+                        </>
+                      )}
                     </Link>
                     {pinButton('project', project.id, t('units.project.one'), 'right-2 top-2')}
                   </li>

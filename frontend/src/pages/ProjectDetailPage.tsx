@@ -7,11 +7,12 @@ import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
 import { MapView, type MapMarker, type MapPolygon } from '@/components/MapView'
 import { PinButton } from '@/components/PinButton'
 import { ProjectPlacesSection } from '@/components/ProjectPlacesSection'
+import { SmartProjectDetail } from '@/components/SmartProjectDetail'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PlaceTypeLabel } from '@/components/ui/PlaceTypeLabel'
 import { PageShell } from '@/components/PageShell'
-import type { BulkImportLine, PlaceSearchResult, PlaceType, Project } from '@/types'
+import type { BulkImportLine, PlaceSearchResult, PlaceType, Project, UserDirectoryItem } from '@/types'
 
 // UI-only row state: `skipped` marks an ambiguous line the user explicitly
 // chose not to import ("Nenhuma"), kept on the row so filtered batches never
@@ -87,6 +88,7 @@ export function ProjectDetailPage() {
     [projectId],
   )
   const [actionError, setActionError] = useState('')
+  const [directoryUsers, setDirectoryUsers] = useState<UserDirectoryItem[]>([])
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -120,6 +122,27 @@ export function ProjectDetailPage() {
       mountedRef.current = false
     }
   }, [])
+
+  // Load user directory only for smart projects that filter by app users so
+  // the rule chips can show usernames instead of raw IDs.
+  useEffect(() => {
+    if (!project?.is_smart || !project.smart_rules?.user_ids.length) return
+    let cancelled = false
+    api.users
+      .directory()
+      .then((list) => {
+        if (!cancelled) setDirectoryUsers(list)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [project?.is_smart, project?.smart_rules?.user_ids.length])
+
+  const usersById = useMemo(
+    () => new Map(directoryUsers.map((u) => [u.id, u])),
+    [directoryUsers],
+  )
 
   useUnloadGuard(isResolving || isImportingBulk)
 
@@ -490,9 +513,11 @@ export function ProjectDetailPage() {
         </Link>
         <div className="flex flex-wrap gap-2">
           <PinButton entityType="project" entityId={project.id} label={t('units.project.one')} showLabel />
-          <Link to={`/viagens/novo?projeto=${project.id}`} className="btn-secondary">
-            {t('projects.newTripWithProject')}
-          </Link>
+          {!project.is_smart && (
+            <Link to={`/viagens/novo?projeto=${project.id}`} className="btn-secondary">
+              {t('projects.newTripWithProject')}
+            </Link>
+          )}
           {canEdit && (
             <>
               <Link to={`/projetos/${project.id}/editar`} className="btn-primary">
@@ -533,6 +558,15 @@ export function ProjectDetailPage() {
         </div>
       )}
 
+      {project.is_smart ? (
+        <SmartProjectDetail
+          project={project}
+          user={user}
+          usersById={usersById}
+          canEdit={canEdit}
+        />
+      ) : (
+        <>
       <div className="card">
         <div className="flex items-start justify-between gap-2">
           <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{project.name}</h1>
@@ -838,6 +872,8 @@ export function ProjectDetailPage() {
           </ul>
         )}
       </div>
+        </>
+      )}
         </>
       )}
     </PageShell>

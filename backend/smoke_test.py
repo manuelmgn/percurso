@@ -1716,6 +1716,181 @@ def main():
             client1.delete(f"/api/me/companions/{c['id']}")
     client1.delete(f'/api/trips/{comp_trip_id}')
 
+    # =========================================================================
+    # Smart projects: dynamic evaluation, grouping, scopes, visibility & guards
+    # =========================================================================
+    from app.models import PlaceType as PlaceTypeEnum
+    from app.services import place_service as ps_mod
+
+    # Seed deterministic European + Asian places + cached country France/Spain
+    # so country-grouped smart projects resolve cleanly offline without hitting OSM.
+    with SessionLocal() as sdb:
+        p_paris, _ = ps_mod.get_or_create_place(
+            sdb, osm_type='node', osm_id=880001, name='Paris',
+            place_type=PlaceTypeEnum.TOWN,
+            hierarchy={'country': 'France', 'region': 'Île-de-France', 'municipality': 'Paris'},
+            lat=48.8566, lon=2.3522,
+        )
+        p_tokyo, _ = ps_mod.get_or_create_place(
+            sdb, osm_type='node', osm_id=880002, name='Tokyo',
+            place_type=PlaceTypeEnum.TOWN,
+            hierarchy={'country': 'Japan', 'region': 'Tokyo', 'municipality': 'Tokyo'},
+            lat=35.6762, lon=139.6503,
+        )
+        p_porto, _ = ps_mod.get_or_create_place(
+            sdb, osm_type='node', osm_id=880003, name='Porto',
+            place_type=PlaceTypeEnum.TOWN,
+            hierarchy={'country': 'Portugal', 'region': 'Norte', 'municipality': 'Porto'},
+            lat=41.1579, lon=-8.6291,
+        )
+        ps_mod.get_or_create_place(
+            sdb, osm_type='relation', osm_id=880010, name='France',
+            place_type=PlaceTypeEnum.COUNTRY,
+            hierarchy={'country': 'France'},
+            lat=46.6034, lon=1.8883,
+        )
+        ps_mod.get_or_create_place(
+            sdb, osm_type='relation', osm_id=880011, name='Portugal',
+            place_type=PlaceTypeEnum.COUNTRY,
+            hierarchy={'country': 'Portugal'},
+            lat=39.3999, lon=-8.2245,
+        )
+        paris_id, tokyo_id, porto_id = p_paris.id, p_tokyo.id, p_porto.id
+
+    # Create 3 trips: public Paris with José (2024), public Tokyo with José (2024),
+    # private Porto with José (2025)
+    t_eu = client1.post('/api/trips/', json={
+        'title': 'Smart Paris',
+        'start_date': '2024-05-01',
+        'end_date': '2024-05-04',
+        'companions_text': 'José',
+        'visibility': 'all',
+        'place_ids': [paris_id],
+    }).json()
+    t_jp = client1.post('/api/trips/', json={
+        'title': 'Smart Tokyo',
+        'start_date': '2024-09-01',
+        'end_date': '2024-09-10',
+        'companions_text': 'José',
+        'visibility': 'all',
+        'place_ids': [tokyo_id],
+    }).json()
+    t_pt_priv = client1.post('/api/trips/', json={
+        'title': 'Smart Porto Privado',
+        'start_date': '2025-03-01',
+        'end_date': '2025-03-03',
+        'companions_text': 'José',
+        'visibility': 'private',
+        'place_ids': [porto_id],
+    }).json()
+
+    # Smart filter options endpoint
+    r_opts = client1.get('/api/projects/smart-options')
+    opts = r_opts.json() if r_opts.status_code == 200 else {}
+    check('smart-options returns continents and observed countries',
+          r_opts.status_code == 200
+          and 'Europa' in opts.get('continents', [])
+          and 'France' in opts.get('countries', [])
+          and 'Japan' in opts.get('countries', []),
+          str(opts)[:200])
+
+    # Validation: year_from > year_to -> 422
+    r_bad_years = client1.post('/api/projects/', json={
+        'name': 'Bad Years Smart',
+        'is_smart': True,
+        'smart_rules': {'year_from': 2026, 'year_to': 2024},
+    })
+    check('smart project rejects inverted year range (422)', r_bad_years.status_code == 422)
+
+    # Create smart project: "Europa con José" grouped by country
+    r_smart = client1.post('/api/projects/', json={
+        'name': 'Europa com José',
+        'visibility': 'all',
+        'is_smart': True,
+        'smart_rules': {
+            'group_by': 'country',
+            'companion_names': ['José'],
+            'person_match': 'any',
+            'scopes': [{'level': 'continent', 'value': 'Europa'}],
+        },
+    })
+    check('create smart project 201', r_smart.status_code == 201, r_smart.text[:200])
+    smart = r_smart.json()
+    smart_id = smart['id']
+    item_names_u1 = {i['name'] for i in smart['smart_data']['items']}
+    check('smart project evaluates Europa countries for creator (France + Portugal, excludes Japan)',
+          smart['is_smart'] is True
+          and item_names_u1 == {'France', 'Portugal'}
+          and smart['smart_data']['trip_count'] == 2
+          and smart['smart_data']['min_year'] == 2024
+          and smart['smart_data']['max_year'] == 2025,
+          str(smart['smart_data'])[:200])
+
+    # Visibility isolation: user2 sees France (public trip) but NOT Portugal (user1's private trip)
+    r_smart_u2 = client2.get(f'/api/projects/{smart_id}')
+    item_names_u2 = {i['name'] for i in r_smart_u2.json()['smart_data']['items']} if r_smart_u2.status_code == 200 else set()
+    check('smart project respects viewer trip visibility (user2 cannot see private trip)',
+          r_smart_u2.status_code == 200 and item_names_u2 == {'France'},
+          str(item_names_u2))
+
+    # Update smart rules: restrict year to 2024 only -> drops Portugal (2025)
+    r_smart_upd = client1.patch(f'/api/projects/{smart_id}', json={
+        'smart_rules': {
+            'group_by': 'country',
+            'companion_names': ['José'],
+            'year_from': 2024,
+            'year_to': 2024,
+            'scopes': [{'level': 'continent', 'value': 'Europa'}],
+        },
+    })
+    upd_names = {i['name'] for i in r_smart_upd.json()['smart_data']['items']} if r_smart_upd.status_code == 200 else set()
+    check('update smart rules filters single year (2024-2024 -> France only)',
+          r_smart_upd.status_code == 200 and upd_names == {'France'},
+          str(upd_names))
+
+    # Regular-project-only endpoints reject smart projects with 400
+    check('smart project rejects add_place (400)',
+          client1.post(f'/api/projects/{smart_id}/places?place_id={paris_id}').status_code == 400)
+    check('smart project rejects bulk_import (400)',
+          client1.post(f'/api/projects/{smart_id}/bulk-import', json={'lines': ['Paris']}).status_code == 400)
+    check('smart project rejects unmark (400)',
+          client1.post(f'/api/projects/{smart_id}/places/{paris_id}/unmark').status_code == 400)
+
+    # Linking a trip manually to a smart project is silently ignored
+    r_link_smart = client1.patch(f"/api/trips/{t_eu['id']}", json={'project_ids': [smart_id]})
+    check('trip cannot be manually linked to smart project',
+          r_link_smart.status_code == 200 and all(p['id'] != smart_id for p in r_link_smart.json()['projects']))
+
+    # Smart project with UserPlace (residence) when no companion filter is set
+    client1.put(f'/api/places/{porto_id}/relation', json={'kind': 'residence', 'year_from': 2018, 'year_to': 2022})
+    r_smart_res = client1.post('/api/projects/', json={
+        'name': 'Europa Geral',
+        'visibility': 'all',
+        'is_smart': True,
+        'smart_rules': {
+            'group_by': 'places',
+            'year_from': 2019,
+            'year_to': 2021,
+            'scopes': [{'level': 'continent', 'value': 'Europa'}],
+        },
+    })
+    res_items = r_smart_res.json()['smart_data']['items'] if r_smart_res.status_code == 201 else []
+    smart_res_id = r_smart_res.json()['id']
+    check('smart project includes matching UserPlace residence in year range',
+          len(res_items) == 1 and res_items[0]['name'] == 'Porto' and res_items[0]['relation']['kind'] == 'residence',
+          str(res_items)[:200])
+
+    # Clean up smart project test data for idempotency
+    client1.delete(f'/api/places/{porto_id}/relation')
+    client1.delete(f'/api/projects/{smart_id}')
+    client1.delete(f'/api/projects/{smart_res_id}')
+    client1.delete(f"/api/trips/{t_eu['id']}")
+    client1.delete(f"/api/trips/{t_jp['id']}")
+    client1.delete(f"/api/trips/{t_pt_priv['id']}")
+    for c in client1.get('/api/me/companions').json():
+        if c['name'] == 'José':
+            client1.delete(f"/api/me/companions/{c['id']}")
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

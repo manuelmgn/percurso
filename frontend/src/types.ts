@@ -172,6 +172,64 @@ export interface PlaceDetail extends Place {
   projects: ProjectListItem[]
 }
 
+// Smart project types
+export type SmartGroupBy = 'places' | 'country' | 'region' | 'province' | 'municipality'
+export type SmartScopeLevel = 'continent' | 'country' | 'region' | 'province' | 'municipality'
+export type SmartPersonMatch = 'all' | 'any'
+
+export interface SmartScope {
+  level: SmartScopeLevel
+  value: string
+}
+
+export interface SmartProjectRules {
+  group_by: SmartGroupBy
+  user_ids: number[]
+  companion_names: string[]
+  person_match: SmartPersonMatch
+  year_from: number | null
+  year_to: number | null
+  place_types: PlaceType[]
+  scopes: SmartScope[]
+}
+
+export interface SmartPlaceRelationSummary {
+  kind: PlaceRelationKind
+  year_from: number | null
+  year_to: number | null
+}
+
+export interface SmartProjectItem {
+  key: string
+  name: string
+  place_id: number | null
+  place_type: PlaceType
+  hierarchy: Record<string, string> | null
+  lat: number | null
+  lon: number | null
+  polygon: Record<string, unknown> | null
+  trip_count: number
+  last_visited_at: string | null
+  trips: TripListItem[]
+  relation: SmartPlaceRelationSummary | null
+}
+
+export interface SmartProjectSummary {
+  item_count: number
+  trip_count: number
+  min_year: number | null
+  max_year: number | null
+  items: SmartProjectItem[]
+}
+
+export interface SmartFilterOptions {
+  continents: string[]
+  countries: string[]
+  regions: string[]
+  provinces: string[]
+  municipalities: string[]
+}
+
 // Project types
 export interface ProjectPlace {
   id: number
@@ -193,6 +251,9 @@ export interface Project {
   description: string | null
   visibility: Visibility
   map_mode: MapMode
+  is_smart: boolean
+  smart_rules: SmartProjectRules | null
+  smart_data: SmartProjectSummary | null
   creator_id: number
   creator_username: string
   participants: User[]
@@ -212,6 +273,8 @@ export interface ProjectListItem {
   name: string
   description: string | null
   visibility: Visibility
+  is_smart: boolean
+  smart_rules: SmartProjectRules | null
   creator_username: string
   total_places: number
   visited_places: number
@@ -226,6 +289,8 @@ export interface ProjectCreate {
   description?: string
   visibility?: Visibility
   map_mode?: MapMode
+  is_smart?: boolean
+  smart_rules?: SmartProjectRules
   participant_ids?: number[]
   visible_user_ids?: number[]
   place_ids?: number[]
@@ -236,6 +301,7 @@ export interface ProjectUpdate {
   description?: string
   visibility?: Visibility
   map_mode?: MapMode
+  smart_rules?: SmartProjectRules
   participant_ids?: number[]
   visible_user_ids?: number[]
 }

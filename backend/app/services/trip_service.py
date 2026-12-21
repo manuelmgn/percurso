@@ -332,6 +332,7 @@ def _update_relations(db: Session, user: User, trip: Trip, data) -> None:
                 row[0]
                 for row in db.query(Project.id).filter(
                     Project.id.in_(set(data.project_ids)),
+                    Project.is_smart.is_(False),
                     visibility_service._project_is_visible_condition(user.id),
                 )
             }

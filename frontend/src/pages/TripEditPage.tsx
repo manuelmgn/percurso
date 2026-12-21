@@ -87,7 +87,8 @@ export function TripEditPage() {
         ])
         if (cancelled) return
         setUsers(allUsers.filter((u) => u.id !== user?.id))
-        setProjects(projectList)
+        // Smart projects are dynamic and never linked manually to trips.
+        setProjects(projectList.filter((p) => !p.is_smart))
         setSavedCompanions(myCompanions)
         setImmichStatus(immich)
 

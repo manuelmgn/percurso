@@ -87,7 +87,8 @@ def get_stats(
                 region_counter[region] += 1
 
     # Project progress in two aggregate queries instead of per-project.
-    projects = visibility_service.get_visible_projects(db, user)
+    # Smart projects have no fixed goals, so they stay out of goal/completion stats.
+    projects = [p for p in visibility_service.get_visible_projects(db, user) if not p.is_smart]
     progress_by_project = project_service.get_progress_by_project(db, user, projects)
 
     active_projects = completed_projects = 0

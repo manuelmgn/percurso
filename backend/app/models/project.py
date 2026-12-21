@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, Enum, Table, Boolean, DateTime
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, Enum, Table, Boolean, DateTime, JSON
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -28,6 +28,8 @@ class Project(Base, TimestampMixin):
     description = Column(Text, nullable=True)
     visibility = Column(Enum(Visibility), nullable=False, default=Visibility.ALL)
     map_mode = Column(Enum(MapMode), nullable=False, default=MapMode.AUTO)
+    is_smart = Column(Boolean, nullable=False, default=False)
+    smart_rules = Column(JSON, nullable=True)
     creator_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
 
     creator = relationship("User", back_populates="projects")

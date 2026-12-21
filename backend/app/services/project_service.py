@@ -5,16 +5,23 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import User, Project, ProjectPlace, Place, UserPlace, Trip, TripProject, TripPlace, EntityType
-from app.schemas import ProjectCreate, ProjectUpdate
+from app.schemas import ProjectCreate, ProjectUpdate, SmartProjectRules
 from app.services import visibility_service, notification_service, pin_service
 
 
 def create_project(db: Session, user: User, data: ProjectCreate) -> Project:
+    smart_rules = (
+        (data.smart_rules or SmartProjectRules()).model_dump(mode="json")
+        if data.is_smart
+        else None
+    )
     project = Project(
         name=data.name,
         description=data.description,
         visibility=data.visibility,
         map_mode=data.map_mode,
+        is_smart=data.is_smart,
+        smart_rules=smart_rules,
         creator_id=user.id,
     )
     db.add(project)
@@ -22,7 +29,7 @@ def create_project(db: Session, user: User, data: ProjectCreate) -> Project:
 
     visibility_service.apply_user_links(db, project, data)
 
-    if data.place_ids:
+    if data.place_ids and not data.is_smart:
         for place_id in dict.fromkeys(data.place_ids):
             place = db.query(Place).filter(Place.id == place_id).first()
             if place:
@@ -57,6 +64,8 @@ def update_project(db: Session, user: User, project: Project, data: ProjectUpdat
         project.visibility = data.visibility
     if data.map_mode is not None:
         project.map_mode = data.map_mode
+    if project.is_smart and data.smart_rules is not None:
+        project.smart_rules = data.smart_rules.model_dump(mode="json")
 
     visibility_service.apply_user_links(db, project, data)
 
@@ -99,6 +108,13 @@ def get_project_progress(
 
 def _compute_progress(project: Project, visited_place_ids: set[int]) -> dict:
     """Shared progress arithmetic, fed by the single- and batched paths."""
+    if project.is_smart:
+        return {
+            "total_places": 0,
+            "visited_places": 0,
+            "progress_percent": 0.0,
+            "is_completed": False,
+        }
     total_places = len(project.places)
     visited_places = sum(
         1

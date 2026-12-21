@@ -110,6 +110,8 @@ def to_project_list_responses(
             name=p.name,
             description=p.description,
             visibility=p.visibility,
+            is_smart=p.is_smart,
+            smart_rules=p.smart_rules if p.is_smart else None,
             creator_username=eager[p.id].creator.username,
             **progress_by_project[p.id],
             created_at=p.created_at,

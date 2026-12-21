@@ -11,6 +11,7 @@ from app.schemas import (
     ProjectUpdate,
     ProjectResponse,
     ProjectListResponse,
+    SmartFilterOptionsResponse,
     BulkImportRequest,
     BulkImportResponse,
     BulkImportLine,
@@ -18,11 +19,19 @@ from app.schemas import (
     UserResponse,
 )
 from app.serializers import to_search_result, to_trip_list_responses, to_project_list_responses
-from app.services import project_service, place_service, activity_service, visibility_service
+from app.services import project_service, place_service, activity_service, visibility_service, smart_project_service
 from app.models.enums import EntityAction, EntityType
 from app.routers.guards import get_visible_project_or_404, get_editable_project_or_404
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
+
+
+def _require_regular_project(project: Project) -> None:
+    if project.is_smart:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Esta ação não está disponível em projetos inteligentes",
+        )
 
 
 @router.get("/", response_model=list[ProjectListResponse])
@@ -34,29 +43,37 @@ def list_projects(
     return to_project_list_responses(db, user, projects)
 
 
+@router.get("/smart-options", response_model=SmartFilterOptionsResponse)
+def get_smart_filter_options(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return smart_project_service.get_filter_options(db, user)
+
+
 @router.post("/", response_model=ProjectResponse, status_code=status.HTTP_201_CREATED)
-def create_project(
+async def create_project(
     payload: ProjectCreate,
     db: Session = Depends(get_db),
     user: User = Depends(validate_csrf),
 ):
     project = project_service.create_project(db, user, payload)
     activity_service.log_activity(db, user, EntityAction.CREATED, EntityType.PROJECT, project.id, project.name)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
-def get_project(
+async def get_project(
     project_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     project = get_visible_project_or_404(db, project_id, user)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 @router.patch("/{project_id}", response_model=ProjectResponse)
-def update_project(
+async def update_project(
     project_id: int,
     payload: ProjectUpdate,
     db: Session = Depends(get_db),
@@ -66,7 +83,7 @@ def update_project(
 
     project = project_service.update_project(db, user, project, payload)
     activity_service.log_activity(db, user, EntityAction.UPDATED, EntityType.PROJECT, project.id, project.name)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -83,13 +100,14 @@ def delete_project(
 
 
 @router.post("/{project_id}/places", response_model=ProjectResponse)
-def add_place_to_project(
+async def add_place_to_project(
     project_id: int,
     place_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(validate_csrf),
 ):
     project = get_editable_project_or_404(db, project_id, user)
+    _require_regular_project(project)
 
     place = db.query(Place).filter(Place.id == place_id).first()
     if not place:
@@ -97,21 +115,22 @@ def add_place_to_project(
 
     project_service.add_place_to_project(db, user, project, place)
     activity_service.log_activity(db, user, EntityAction.UPDATED, EntityType.PROJECT, project.id, project.name)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 @router.delete("/{project_id}/places/{place_id}", response_model=ProjectResponse)
-def remove_place_from_project(
+async def remove_place_from_project(
     project_id: int,
     place_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(validate_csrf),
 ):
     project = get_editable_project_or_404(db, project_id, user)
+    _require_regular_project(project)
 
     project_service.remove_place_from_project(db, user, project, place_id)
     activity_service.log_activity(db, user, EntityAction.UPDATED, EntityType.PROJECT, project.id, project.name)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 def _resolve_line(line: str, candidates: list[PlaceSearchResult]) -> BulkImportLine:
@@ -141,6 +160,7 @@ async def bulk_import_places(
     user: User = Depends(validate_csrf),
 ):
     project = get_editable_project_or_404(db, project_id, user)
+    _require_regular_project(project)
 
     place_type = payload.place_type
 
@@ -216,6 +236,7 @@ async def confirm_bulk_import(
     user: User = Depends(validate_csrf),
 ):
     project = get_editable_project_or_404(db, project_id, user)
+    _require_regular_project(project)
 
     # Persist all places and project links first so no place is ever lost if a
     # later boundary-polygon lookup fails; fetch missing polygons afterwards in
@@ -241,25 +262,52 @@ async def confirm_bulk_import(
     if log_activity:
         activity_service.log_activity(db, user, EntityAction.UPDATED, EntityType.PROJECT, project.id, project.name)
     db.refresh(project)
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
 @router.post("/{project_id}/places/{place_id}/unmark", response_model=ProjectResponse)
-def toggle_place_unmarked(
+async def toggle_place_unmarked(
     project_id: int,
     place_id: int,
     db: Session = Depends(get_db),
     user: User = Depends(validate_csrf),
 ):
     project = get_editable_project_or_404(db, project_id, user)
+    _require_regular_project(project)
 
     project_place = project_service.toggle_place_unmarked(db, user, project, place_id)
     if not project_place:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lugar não encontrado no projeto")
-    return _project_to_response(db, user, project)
+    return await _project_to_response(db, user, project)
 
 
-def _project_to_response(db: Session, user: User, project: Project) -> ProjectResponse:
+async def _project_to_response(db: Session, user: User, project: Project) -> ProjectResponse:
+    if project.is_smart:
+        smart_rules = smart_project_service.parse_rules(project.smart_rules)
+        smart_data = await smart_project_service.evaluate_smart_project(db, user, project)
+        return ProjectResponse(
+            id=project.id,
+            name=project.name,
+            description=project.description,
+            visibility=project.visibility,
+            map_mode=project.map_mode,
+            is_smart=True,
+            smart_rules=smart_rules,
+            smart_data=smart_data,
+            creator_id=project.creator_id,
+            creator_username=project.creator.username,
+            participants=[UserResponse.model_validate(u) for u in project.participants],
+            visible_users=[UserResponse.model_validate(u) for u in project.visible_users],
+            places=[],
+            trips=[],
+            total_places=0,
+            visited_places=0,
+            progress_percent=0.0,
+            is_completed=False,
+            created_at=project.created_at,
+            updated_at=project.updated_at,
+        )
+
     # Resolve visited places once for the whole response (progress + per-place
     # flags) instead of one existence check per place. Last visit dates come
     # from one aggregate query (real trip dates, not the date the place was
@@ -304,6 +352,9 @@ def _project_to_response(db: Session, user: User, project: Project) -> ProjectRe
         description=project.description,
         visibility=project.visibility,
         map_mode=project.map_mode,
+        is_smart=False,
+        smart_rules=None,
+        smart_data=None,
         creator_id=project.creator_id,
         creator_username=project.creator.username,
         participants=[UserResponse.model_validate(u) for u in project.participants],

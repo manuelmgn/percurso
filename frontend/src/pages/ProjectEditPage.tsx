@@ -9,9 +9,20 @@ import { PillChecklist } from '@/components/ui/PillChecklist'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { PageShell } from '@/components/PageShell'
 import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFields'
+import { DEFAULT_SMART_RULES, SmartProjectRulesEditor } from '@/components/SmartProjectRulesEditor'
 import { toggleId } from '@/utils/forms'
-import type { MapMode, PlaceType, UserDirectoryItem, Visibility } from '@/types'
+import type {
+  MapMode,
+  PlaceType,
+  SavedCompanion,
+  SmartFilterOptions,
+  SmartProjectRules,
+  UserDirectoryItem,
+  Visibility,
+} from '@/types'
 import { isPolygonMode } from '@/types'
+import { FolderKanban, Sparkles } from 'lucide-react'
+
 export function ProjectEditPage() {
   const { id } = useParams<{ id: string }>()
   const isEdit = Boolean(id)
@@ -19,6 +30,10 @@ export function ProjectEditPage() {
   const { user } = useAuth()
   const { t } = useTranslation()
 
+  const [isSmart, setIsSmart] = useState(false)
+  const [smartRules, setSmartRules] = useState<SmartProjectRules>(DEFAULT_SMART_RULES)
+  const [smartOptions, setSmartOptions] = useState<SmartFilterOptions | null>(null)
+  const [savedCompanions, setSavedCompanions] = useState<SavedCompanion[]>([])
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('all')
@@ -26,13 +41,14 @@ export function ProjectEditPage() {
   const [placeTypes, setPlaceTypes] = useState<PlaceType[]>([])
   const [participantIds, setParticipantIds] = useState<number[]>([])
   const [visibleUserIds, setVisibleUserIds] = useState<number[]>([])
+  const [allUsers, setAllUsers] = useState<UserDirectoryItem[]>([])
   const [users, setUsers] = useState<UserDirectoryItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   useDirtyForm(
-    { name, description, visibility, mapMode, participantIds, visibleUserIds },
+    { isSmart, smartRules, name, description, visibility, mapMode, participantIds, visibleUserIds },
     isLoading,
     isSubmitting,
   )
@@ -43,21 +59,34 @@ export function ProjectEditPage() {
     let cancelled = false
     const load = async () => {
       try {
-        const allUsers = await api.users.directory()
+        const [directory, options, companions] = await Promise.all([
+          api.users.directory(),
+          api.projects.smartOptions().catch(() => null),
+          api.me.companions().catch(() => []),
+        ])
         if (cancelled) return
-        setUsers(allUsers.filter((u) => u.id !== user?.id))
+        setAllUsers(directory)
+        setUsers(directory.filter((u) => u.id !== user?.id))
+        setSmartOptions(options)
+        setSavedCompanions(companions)
 
         if (isEdit) {
           const project = await api.projects.get(Number(id))
           if (cancelled) return
+          setIsSmart(project.is_smart)
+          setSmartRules(project.smart_rules ?? DEFAULT_SMART_RULES)
           setName(project.name)
           setDescription(project.description || '')
           setVisibility(project.visibility)
-          const types = project.places.map((p) => p.place_type)
-          setPlaceTypes(types)
-          // Resolve 'auto' to a concrete mode for the toggle; mixed types
-          // stay points (toggle hidden — spec §6.1).
-          setMapMode(isPolygonMode(project.map_mode, types) ? 'polygons' : 'points')
+          if (project.is_smart) {
+            setMapMode(project.map_mode)
+          } else {
+            const types = project.places.map((p) => p.place_type)
+            setPlaceTypes(types)
+            // Resolve 'auto' to a concrete mode for the toggle; mixed types
+            // stay points (toggle hidden — spec §6.1).
+            setMapMode(isPolygonMode(project.map_mode, types) ? 'polygons' : 'points')
+          }
           setParticipantIds(project.participants.map((u) => u.id))
           setVisibleUserIds(project.visible_users.map((u) => u.id))
         }
@@ -72,15 +101,29 @@ export function ProjectEditPage() {
     return () => { cancelled = true }
   }, [id, isEdit, user?.id, t])
 
-  // Mixed place types force points mode and hide the toggle (spec §6.1)
-  const mixedTypes = new Set(placeTypes).size > 1
+  // Mixed place types force points mode and hide the toggle (spec §6.1).
+  // For smart projects grouped by an administrative level (countries, regions…),
+  // results are homogeneous so polygons/points are always selectable.
+  const mixedTypes = isSmart
+    ? smartRules.group_by === 'places' && smartRules.place_types.length !== 1
+    : new Set(placeTypes).size > 1
+
+  const yearsInvalid =
+    isSmart &&
+    smartRules.year_from !== null &&
+    smartRules.year_to !== null &&
+    smartRules.year_from > smartRules.year_to
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (yearsInvalid) {
+      setError(t('smartProjects.yearsInvalid'))
+      return
+    }
     setError('')
     setIsSubmitting(true)
 
-    const data = {
+    const baseData = {
       name,
       // Send the raw value: `|| undefined` would drop the key and make
       // clearing the description impossible.
@@ -93,8 +136,12 @@ export function ProjectEditPage() {
 
     try {
       const project = isEdit
-        ? await api.projects.update(Number(id), data)
-        : await api.projects.create(data)
+        ? await api.projects.update(Number(id), isSmart ? { ...baseData, smart_rules: smartRules } : baseData)
+        : await api.projects.create(
+            isSmart
+              ? { ...baseData, is_smart: true, smart_rules: smartRules }
+              : { ...baseData, is_smart: false },
+          )
       navigate(`/projetos/${project.id}`)
     } catch (err) {
       setError(getErrorMessage(err, t('projects.saveError')))
@@ -117,12 +164,59 @@ export function ProjectEditPage() {
         </>
       ) : (
         <>
-      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? t('projectEdit.editTitle') : t('projectEdit.newTitle')}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          {isEdit ? t('projectEdit.editTitle') : t('projectEdit.newTitle')}
+        </h1>
+        {isEdit && isSmart && (
+          <span className="inline-flex items-center gap-1.5 rounded-pill bg-primary-tint px-3 py-1 text-xs font-semibold text-primary">
+            <Sparkles size={13} aria-hidden="true" />
+            {t('projects.smartBadge')}
+          </span>
+        )}
+      </div>
 
       <div className="card w-full max-w-3xl">
         <ErrorBanner className="mb-4" message={error} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!isEdit && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setIsSmart(false)}
+                aria-pressed={!isSmart}
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  !isSmart
+                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                    : 'border-line bg-bg/50 hover:border-primary/40'
+                }`}
+              >
+                <FolderKanban size={20} className={!isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
+                <div>
+                  <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeNormal')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeNormalDesc')}</p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSmart(true)}
+                aria-pressed={isSmart}
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  isSmart
+                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                    : 'border-line bg-bg/50 hover:border-primary/40'
+                }`}
+              >
+                <Sparkles size={20} className={isSmart ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'} aria-hidden="true" />
+                <div>
+                  <p className="font-display text-sm font-semibold text-ink">{t('smartProjects.typeSmart')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('smartProjects.typeSmartDesc')}</p>
+                </div>
+              </button>
+            </div>
+          )}
+
           <div>
             <label className="mb-1 block text-sm font-medium" htmlFor="name">{t('projectEdit.nameLabel')}</label>
             <input
@@ -147,6 +241,16 @@ export function ProjectEditPage() {
             />
           </div>
 
+          {isSmart && (
+            <SmartProjectRulesEditor
+              rules={smartRules}
+              onChange={setSmartRules}
+              allUsers={allUsers}
+              savedCompanions={savedCompanions}
+              options={smartOptions}
+            />
+          )}
+
           <div className="grid gap-4 border-t border-line pt-4 md:grid-cols-2">
             <VisibilitySelect prefix="projectEdit" value={visibility} onChange={setVisibility} />
             {mixedTypes ? (
@@ -167,7 +271,7 @@ export function ProjectEditPage() {
                 >
                   <option value="points">{t('projectEdit.mapModePoints')}</option>
                   <option value="polygons">{t('projectEdit.mapModePolygons')}</option>
-                  {!isEdit && <option value="auto">{t('projectEdit.mapModeAuto')}</option>}
+                  {(!isEdit || isSmart) && <option value="auto">{t('projectEdit.mapModeAuto')}</option>}
                 </select>
               </div>
             )}
@@ -193,7 +297,7 @@ export function ProjectEditPage() {
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
-            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
+            <button type="submit" disabled={isSubmitting || yearsInvalid} className="btn-primary w-full sm:w-auto">
               {isSubmitting ? t('projectEdit.saving') : t('actions.save')}
             </button>
             <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto">

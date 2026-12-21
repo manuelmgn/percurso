@@ -31,6 +31,10 @@ def _apply_lightweight_migrations():
     inspector = inspect(engine)
 
     _ADDED_COLUMNS = {
+        "projects": {
+            "is_smart": "BOOLEAN NOT NULL DEFAULT 0",
+            "smart_rules": "JSON",
+        },
         "project_places": {"is_unmarked": "BOOLEAN NOT NULL DEFAULT 0"},
         "trip_place_relations": {"position": "INTEGER", "visit_dates": "JSON"},
         "trips": {
