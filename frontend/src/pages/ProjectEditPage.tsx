@@ -115,6 +115,11 @@ export function ProjectEditPage() {
       }
     }
     setIsLoading(true)
+    setTripSearch('')
+    if (!isEdit) {
+      setPlaces([])
+      setTripIds([])
+    }
     load()
     return () => { cancelled = true }
   }, [id, isEdit, user?.id, t])
