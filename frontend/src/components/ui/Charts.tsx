@@ -114,9 +114,9 @@ export function BarChart({
 
   if (orientation === 'horizontal') {
     const svgHeight = Math.max(height, data.length * 34 + HBAR_MARGIN.top + HBAR_MARGIN.bottom)
-    const innerW = width - HBAR_MARGIN.left - HBAR_MARGIN.right
-    const innerH = svgHeight - HBAR_MARGIN.top - HBAR_MARGIN.bottom
-    const band = innerH / data.length
+    const innerW = Math.max(0, width - HBAR_MARGIN.left - HBAR_MARGIN.right)
+    const innerH = Math.max(0, svgHeight - HBAR_MARGIN.top - HBAR_MARGIN.bottom)
+    const band = data.length > 0 ? innerH / data.length : 0
     const barH = Math.min(28, band * 0.62)
 
     return (
@@ -185,11 +185,11 @@ export function BarChart({
     )
   }
 
-  const innerW = width - BAR_MARGIN.left - BAR_MARGIN.right
-  const innerH = height - BAR_MARGIN.top - BAR_MARGIN.bottom
+  const innerW = Math.max(0, width - BAR_MARGIN.left - BAR_MARGIN.right)
+  const innerH = Math.max(0, height - BAR_MARGIN.top - BAR_MARGIN.bottom)
   const xEvery = Math.ceil(data.length / 10)
 
-  const band = innerW / data.length
+  const band = data.length > 0 ? innerW / data.length : 0
   const barW = Math.min(48, band * 0.6)
 
   return (
