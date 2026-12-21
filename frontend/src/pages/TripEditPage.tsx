@@ -377,10 +377,12 @@ export function TripEditPage() {
         <>
       <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? t('tripEdit.editTitle') : t('tripEdit.newTitle')}</h1>
 
-      <div className="card w-full max-w-3xl">
-        <ErrorBanner className="mb-4" message={error} />
+      <div className="w-full max-w-6xl space-y-4">
+        <ErrorBanner message={error} />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="space-y-6 lg:col-span-8">
+            <div className="card space-y-5">
           <div>
             <div className="mb-1 flex items-center gap-2">
               <label className="block text-sm font-medium" htmlFor="title">{t('tripEdit.titleLabel')}</label>
@@ -401,7 +403,7 @@ export function TripEditPage() {
             />
           </div>
 
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium" htmlFor="start_date">{t('tripEdit.startDateLabel')}</label>
               <DateInput id="start_date" required value={startDate} onChange={handleStartDateChange} />
@@ -415,7 +417,7 @@ export function TripEditPage() {
             </div>
           </div>
 
-          <div className="border-t border-line pt-4">
+          <div className="border-t border-line pt-5">
             <div className="mb-1 flex items-center gap-2">
               <label className="block text-sm font-medium">{t('tripEdit.placesLabel')}</label>
               <InfoTooltip text={t('tripStops.hint')} />
@@ -423,21 +425,7 @@ export function TripEditPage() {
             <TripStopsEditor stops={places} onChange={setPlaces} startDate={startDate} endDate={endDate} />
           </div>
 
-          <div className="border-t border-line pt-4">
-            <label className="mb-1 block text-sm font-medium">{t('tripEdit.projectsLabel')}</label>
-            {projects.length === 0 ? (
-              <p className="text-sm text-muted">{t('tripEdit.noProjectsAvailable')}</p>
-            ) : (
-              <PillChecklist
-                items={projects.map((p) => ({ id: p.id, label: p.name }))}
-                selectedIds={projectIds}
-                onToggle={(pid) => setProjectIds((prev) => toggleId(prev, pid))}
-                emptyMessage={t('tripEdit.noProjectsAvailable')}
-              />
-            )}
-          </div>
-
-          <div className="border-t border-line pt-4">
+          <div className="border-t border-line pt-5">
             <label className="mb-1 block text-sm font-medium" htmlFor={isEdit ? undefined : 'notes'}>{t('tripEdit.notesLabel')}</label>
             {isEdit ? (
               <NotesEditor value={notes} onChange={setNotes} />
@@ -453,10 +441,46 @@ export function TripEditPage() {
             )}
           </div>
 
-          <div className="border-t border-line pt-4">
+          <div className="border-t border-line pt-5">
+          <TripCreateExtras
+            trip={isEdit ? loadedTrip : null}
+            onTripUpdate={isEdit ? setLoadedTrip : undefined}
+            existingPhotosCount={existingPhotosCount}
+            onExistingPhotosCountChange={setExistingPhotosCount}
+            links={externalLinks}
+            onLinksChange={setExternalLinks}
+            linkDraft={linkDraft}
+            onLinkDraftChange={setLinkDraft}
+            photos={pendingPhotos}
+            onPhotosChange={setPendingPhotos}
+            immichStatus={immichStatus}
+            immichAlbum={selectedImmichAlbum}
+            onImmichAlbumChange={setSelectedImmichAlbum}
+          />
+          </div>
+            </div>
+          </div>
+
+          <div className="space-y-6 lg:sticky lg:top-6 lg:col-span-4">
+            <div className="card space-y-5">
+          <div>
+            <label className="mb-1 block text-sm font-medium">{t('tripEdit.projectsLabel')}</label>
+            {projects.length === 0 ? (
+              <p className="text-sm text-muted">{t('tripEdit.noProjectsAvailable')}</p>
+            ) : (
+              <PillChecklist
+                items={projects.map((p) => ({ id: p.id, label: p.name }))}
+                selectedIds={projectIds}
+                onToggle={(pid) => setProjectIds((prev) => toggleId(prev, pid))}
+                emptyMessage={t('tripEdit.noProjectsAvailable')}
+              />
+            )}
+          </div>
+
+          <div className="border-t border-line pt-5">
             <div className="mb-1 flex items-center gap-2">
               <label className="block text-sm font-medium" htmlFor="companions">{t('tripEdit.companionsLabel')}</label>
-              <InfoTooltip text={t('tripEdit.companionsHint')} />
+              <InfoTooltip text={t('tripEdit.companionsHint')} align="end" />
             </div>
             <div className="relative">
               <div
@@ -505,7 +529,7 @@ export function TripEditPage() {
                 <input
                   id="companions"
                   type="text"
-                  className="min-w-[10rem] flex-1 bg-transparent py-1 text-base text-ink outline-none placeholder:text-muted md:text-sm"
+                  className="min-w-[6rem] flex-1 bg-transparent py-1 text-base text-ink outline-none placeholder:text-muted md:text-sm"
                   value={companionInput}
                   onFocus={() => setCompanionsOpen(true)}
                   onChange={(e) => {
@@ -601,25 +625,7 @@ export function TripEditPage() {
             </div>
           </div>
 
-          <div className="border-t border-line pt-4">
-          <TripCreateExtras
-            trip={isEdit ? loadedTrip : null}
-            onTripUpdate={isEdit ? setLoadedTrip : undefined}
-            existingPhotosCount={existingPhotosCount}
-            onExistingPhotosCountChange={setExistingPhotosCount}
-            links={externalLinks}
-            onLinksChange={setExternalLinks}
-            linkDraft={linkDraft}
-            onLinkDraftChange={setLinkDraft}
-            photos={pendingPhotos}
-            onPhotosChange={setPendingPhotos}
-            immichStatus={immichStatus}
-            immichAlbum={selectedImmichAlbum}
-            onImmichAlbumChange={setSelectedImmichAlbum}
-          />
-          </div>
-
-          <div className="border-t border-line pt-4 space-y-4">
+          <div className="border-t border-line pt-5 space-y-4">
             <VisibilitySelect prefix="tripEdit" value={visibility} onChange={setVisibility} />
 
             {visibility === 'specific' && (
@@ -632,7 +638,7 @@ export function TripEditPage() {
             )}
           </div>
 
-          <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-2 border-t border-line pt-5 sm:flex-row lg:flex-col xl:flex-row">
             <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
               {isSubmitting ? t('tripEdit.saving') : t('actions.save')}
             </button>
@@ -640,9 +646,12 @@ export function TripEditPage() {
               {t('actions.cancel')}
             </button>
           </div>
+            </div>
+          </div>
         </form>
       </div>
         </>
+
       )}
     </PageShell>
   )
