@@ -6,7 +6,7 @@ from sqlalchemy.orm import relationship, validates
 from app.database import Base
 from app.config import settings
 from app.models.base import TimestampMixin
-from app.models.enums import UserRole, ThemePreference
+from app.models.enums import UserRole, ThemePreference, TripCreationMode
 
 
 class User(Base, TimestampMixin):
@@ -25,6 +25,12 @@ class User(Base, TimestampMixin):
     yearly_trip_goal = Column(Integer, nullable=True)
     # Per-user Immich API key encrypted at rest (Fernet); never serialised in responses.
     immich_api_key = Column(Text, nullable=True)
+    # Default creation mode in the "New trip" form ("manual" or "immich").
+    default_trip_mode = Column(
+        Enum(TripCreationMode, values_callable=lambda e: [m.value for m in e]),
+        nullable=False,
+        default=TripCreationMode.MANUAL,
+    )
 
     sessions = relationship("Session", back_populates="user", cascade="all, delete-orphan")
     trips = relationship("Trip", back_populates="creator", foreign_keys="Trip.creator_id", cascade="all, delete-orphan")

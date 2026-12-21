@@ -53,6 +53,17 @@ export function formatHierarchy(hierarchy: Record<string, string> | null, omitKe
     .join(' / ')
 }
 
+// Convert an ISO date or datetime into a calendar YYYY-MM-DD string in the
+// user's preferred timezone (returns null on invalid dates).
+export function toIsoDate(value: DateLike | null | undefined, prefs?: DatePrefs | null): string | null {
+  if (!value) return null
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const parsed = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(parsed.getTime())) return null
+  const { year, month, day } = dateParts(parsed, prefs)
+  return year && month && day ? `${year}-${month}-${day}` : null
+}
+
 // Format a date honouring the user's preferred format (default: dd/mm/aaaa).
 // `shortYear` uses a two-digit year (dd/mm/aa) for compact layouts such as
 // trip cards; ISO dates always keep the full year.

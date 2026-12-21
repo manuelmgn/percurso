@@ -59,6 +59,7 @@ def _apply_lightweight_migrations():
             "theme": "VARCHAR(6) NOT NULL DEFAULT 'system'",
             "yearly_trip_goal": "INTEGER",
             "immich_api_key": "TEXT",
+            "default_trip_mode": "VARCHAR(16) NOT NULL DEFAULT 'manual'",
         },
         "sessions": {"csrf_token": "VARCHAR(64)"},
     }

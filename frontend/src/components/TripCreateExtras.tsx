@@ -35,6 +35,8 @@ interface TripCreateExtrasProps {
   immichStatus: ImmichStatus | null
   immichAlbum: ImmichAlbumSummary | null
   onImmichAlbumChange: (album: ImmichAlbumSummary | null) => void
+  /** Hide the Immich toggle when the parent form renders a dedicated Immich section. */
+  hideImmich?: boolean
 }
 
 /**
@@ -55,6 +57,7 @@ export function TripCreateExtras({
   immichStatus,
   immichAlbum,
   onImmichAlbumChange,
+  hideImmich = false,
 }: TripCreateExtrasProps) {
   const { user } = useAuth()
   const { t } = useTranslation()
@@ -167,7 +170,7 @@ export function TripCreateExtras({
             )}
           </button>
 
-          {(immichStatus?.server_configured || immichAlbum !== null) && (
+          {!hideImmich && (immichStatus?.server_configured || immichAlbum !== null) && (
             <button
               type="button"
               aria-expanded={showImmich}
@@ -310,7 +313,7 @@ export function TripCreateExtras({
         </div>
       )}
 
-      {showImmich && (immichStatus?.server_configured || immichAlbum !== null) && (
+      {!hideImmich && showImmich && (immichStatus?.server_configured || immichAlbum !== null) && (
         <div className="rounded-2xl border border-line bg-bg/50 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm font-medium text-ink">

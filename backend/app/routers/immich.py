@@ -29,6 +29,7 @@ class ImmichKeyUpdate(BaseModel):
 class ImmichAlbumSummary(BaseModel):
     id: str
     name: str
+    description: Optional[str] = None
     asset_count: int
     start_date: Optional[str] = None
     end_date: Optional[str] = None
@@ -52,6 +53,7 @@ class ImmichAsset(BaseModel):
 class ImmichAlbumDetail(BaseModel):
     id: str
     name: str
+    description: Optional[str] = None
     asset_count: int
     thumbnail_asset_id: Optional[str] = None
     external_url: Optional[str] = None

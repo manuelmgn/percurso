@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
-from app.models import UserRole, ThemePreference, PlaceType, PlaceRelationKind, EntityType, Visibility, MapMode
+from app.models import UserRole, ThemePreference, TripCreationMode, PlaceType, PlaceRelationKind, EntityType, Visibility, MapMode
 
 
 class UserBase(BaseModel):
@@ -37,6 +37,7 @@ class UserPreferencesUpdate(BaseModel):
     date_format: Optional[str] = None
     theme: Optional[ThemePreference] = None
     yearly_trip_goal: Optional[int] = Field(None, ge=0, le=1000)
+    default_trip_mode: Optional[TripCreationMode] = None
 
 
 class UserResponse(UserBase):
@@ -51,6 +52,7 @@ class UserResponse(UserBase):
     date_format: str
     theme: ThemePreference
     yearly_trip_goal: Optional[int] = None
+    default_trip_mode: TripCreationMode = TripCreationMode.MANUAL
     created_at: datetime
     updated_at: datetime
 

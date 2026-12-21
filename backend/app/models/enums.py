@@ -12,6 +12,11 @@ class ThemePreference(str, enum.Enum):
     SYSTEM = "system"
 
 
+class TripCreationMode(str, enum.Enum):
+    MANUAL = "manual"
+    IMMICH = "immich"
+
+
 class Visibility(str, enum.Enum):
     ALL = "all"
     SPECIFIC = "specific"

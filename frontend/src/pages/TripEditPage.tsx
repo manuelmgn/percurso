@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { HardDrive, Image as ImageIcon, PenLine, X } from 'lucide-react'
 import { api } from '@/api'
 import { getErrorMessage } from '@/hooks/useApiResource'
 import { useDirtyForm } from '@/hooks/useDirtyForm'
@@ -15,9 +16,10 @@ import { PageShell } from '@/components/PageShell'
 import { PillChecklist } from '@/components/ui/PillChecklist'
 import { VisibilitySelect, VisibleUsersField } from '@/components/VisibilityFields'
 import { TripCreateExtras } from '@/components/TripCreateExtras'
-import { formatTripDateRange } from '@/utils/format'
+import { ImmichAlbumPickerModal } from '@/components/ImmichGallery'
+import { formatDate, formatTripDateRange, toIsoDate } from '@/utils/format'
 import { toggleId, parseCompanionsText } from '@/utils/forms'
-import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, Trip, UserDirectoryItem, Visibility } from '@/types'
+import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, Trip, TripCreationMode, UserDirectoryItem, Visibility } from '@/types'
 
 type CompanionSuggestion =
   | { kind: 'user'; user: UserDirectoryItem }
@@ -56,6 +58,10 @@ export function TripEditPage() {
   const [loadedTrip, setLoadedTrip] = useState<Trip | null>(null)
   const [existingPhotosCount, setExistingPhotosCount] = useState(0)
   const [immichStatus, setImmichStatus] = useState<ImmichStatus | null>(null)
+  const [creationMode, setCreationMode] = useState<TripCreationMode>(
+    !isEdit && user?.default_trip_mode === 'immich' ? 'immich' : 'manual',
+  )
+  const [isImmichPickerOpen, setIsImmichPickerOpen] = useState(false)
   const [initialImmichAlbumId, setInitialImmichAlbumId] = useState<string | null>(null)
   const [selectedImmichAlbum, setSelectedImmichAlbum] = useState<ImmichAlbumSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -91,6 +97,9 @@ export function TripEditPage() {
         setProjects(projectList.filter((p) => !p.is_smart))
         setSavedCompanions(myCompanions)
         setImmichStatus(immich)
+        if (!isEdit && !immich?.server_configured) {
+          setCreationMode('manual')
+        }
 
         if (isEdit) {
           const tripId = Number(id)
@@ -349,6 +358,33 @@ export function TripEditPage() {
     }
   }
 
+  const handleSelectImmichAlbum = (album: ImmichAlbumSummary) => {
+    const previousDescription = selectedImmichAlbum?.description?.trim() ?? ''
+    setSelectedImmichAlbum(album)
+    setTitle(album.name.slice(0, 255))
+
+    const rawStart = toIsoDate(album.start_date, user)
+    const rawEnd = toIsoDate(album.end_date, user)
+    if (rawStart && rawEnd) {
+      const [earliest, latest] = rawStart <= rawEnd ? [rawStart, rawEnd] : [rawEnd, rawStart]
+      setStartDate(earliest)
+      setEndDate(latest)
+      setEndDateEdited(latest !== earliest)
+    } else if (rawStart || rawEnd) {
+      const single = (rawStart ?? rawEnd)!
+      setStartDate(single)
+      setEndDate(single)
+      setEndDateEdited(false)
+    }
+
+    const nextDescription = album.description?.trim() ?? ''
+    if (nextDescription) {
+      setNotes(nextDescription)
+    } else if (previousDescription && notes.trim() === previousDescription) {
+      setNotes('')
+    }
+  }
+
   const handleStartDateChange = (nextStart: string) => {
     setStartDate(nextStart)
     if (nextStart && (!endDate || !endDateEdited || endDate < nextStart)) {
@@ -384,6 +420,131 @@ export function TripEditPage() {
         <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-12 lg:items-start">
           <div className="space-y-6 lg:col-span-8">
             <div className="card space-y-5">
+          {!isEdit && immichStatus?.server_configured && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setCreationMode('manual')}
+                aria-pressed={creationMode === 'manual'}
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  creationMode === 'manual'
+                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                    : 'border-line bg-bg/50 hover:border-primary/40'
+                }`}
+              >
+                <PenLine
+                  size={20}
+                  className={creationMode === 'manual' ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'}
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-display text-sm font-semibold text-ink">{t('tripEdit.modeManual')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('tripEdit.modeManualDesc')}</p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreationMode('immich')}
+                aria-pressed={creationMode === 'immich'}
+                className={`flex items-start gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                  creationMode === 'immich'
+                    ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
+                    : 'border-line bg-bg/50 hover:border-primary/40'
+                }`}
+              >
+                <HardDrive
+                  size={20}
+                  className={creationMode === 'immich' ? 'mt-0.5 shrink-0 text-primary' : 'mt-0.5 shrink-0 text-muted'}
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="font-display text-sm font-semibold text-ink">{t('tripEdit.modeImmich')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('tripEdit.modeImmichDesc')}</p>
+                </div>
+              </button>
+            </div>
+          )}
+
+          {!isEdit && creationMode === 'immich' && immichStatus?.server_configured && (
+            <div className="rounded-2xl border border-line bg-bg/50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                  <HardDrive size={15} className="text-primary" aria-hidden="true" />
+                  {t('tripEdit.immichModeTitle')}
+                </span>
+              </div>
+
+              {selectedImmichAlbum ? (
+                <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5">
+                  {selectedImmichAlbum.thumbnail_url ? (
+                    <img
+                      src={selectedImmichAlbum.thumbnail_url}
+                      alt=""
+                      className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-fill text-muted">
+                      <ImageIcon size={18} aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">{selectedImmichAlbum.name}</p>
+                    {selectedImmichAlbum.asset_count > 0 && (
+                      <p className="text-xs text-muted">
+                        {t(selectedImmichAlbum.asset_count === 1 ? 'trip.immichCount.one' : 'trip.immichCount.other', {
+                          count: selectedImmichAlbum.asset_count,
+                        })}
+                        {selectedImmichAlbum.start_date && selectedImmichAlbum.end_date
+                          ? ` · ${formatTripDateRange(selectedImmichAlbum.start_date, selectedImmichAlbum.end_date, user)}`
+                          : selectedImmichAlbum.start_date
+                            ? ` · ${formatDate(selectedImmichAlbum.start_date, user)}`
+                            : ''}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {immichStatus.enabled && (
+                      <button
+                        type="button"
+                        onClick={() => setIsImmichPickerOpen(true)}
+                        className="btn-outline px-2.5 py-1 text-xs"
+                      >
+                        {t('trip.immichChange')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedImmichAlbum(null)}
+                      aria-label={t('trip.immichUnlink')}
+                      className="grid h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-red-600/10 hover:text-red-600"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ) : !immichStatus.enabled ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+                  <p>{t('trip.immichNeedsKey')}</p>
+                  <Link to="/ajustes" className="font-medium text-primary hover:underline">
+                    {t('trip.immichConfigureLink')}
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-muted">{t('tripEdit.immichModePrompt')}</p>
+                  <button
+                    type="button"
+                    onClick={() => setIsImmichPickerOpen(true)}
+                    className="btn-primary inline-flex items-center gap-1.5 text-xs"
+                  >
+                    <HardDrive size={14} aria-hidden="true" />
+                    {t('tripEdit.immichModeChoose')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <div className="mb-1 flex items-center gap-2">
               <label className="block text-sm font-medium" htmlFor="title">{t('tripEdit.titleLabel')}</label>
@@ -457,6 +618,7 @@ export function TripEditPage() {
             immichStatus={immichStatus}
             immichAlbum={selectedImmichAlbum}
             onImmichAlbumChange={setSelectedImmichAlbum}
+            hideImmich={!isEdit && creationMode === 'immich'}
           />
           </div>
             </div>
@@ -653,6 +815,16 @@ export function TripEditPage() {
       </div>
         </>
 
+      )}
+
+      {isImmichPickerOpen && (
+        <ImmichAlbumPickerModal
+          currentAlbumId={selectedImmichAlbum?.id ?? null}
+          onSelect={async (album) => {
+            handleSelectImmichAlbum(album)
+          }}
+          onClose={() => setIsImmichPickerOpen(false)}
+        />
       )}
     </PageShell>
   )

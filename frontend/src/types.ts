@@ -1,5 +1,6 @@
 export type UserRole = 'admin' | 'user'
 export type ThemePreference = 'light' | 'dark' | 'system'
+export type TripCreationMode = 'manual' | 'immich'
 export type Visibility = 'all' | 'specific' | 'private'
 export type MapMode = 'points' | 'polygons' | 'auto'
 
@@ -49,6 +50,7 @@ export interface User {
   date_format: string
   theme: ThemePreference
   yearly_trip_goal: number | null
+  default_trip_mode: TripCreationMode
   created_at: string
   updated_at: string
 }
@@ -105,6 +107,7 @@ export interface UserPreferencesUpdate {
   date_format?: string
   theme?: ThemePreference
   yearly_trip_goal?: number
+  default_trip_mode?: TripCreationMode
 }
 
 // Place types
@@ -437,6 +440,7 @@ export interface ImmichStatus {
 export interface ImmichAlbumSummary {
   id: string
   name: string
+  description?: string | null
   asset_count: number
   start_date: string | null
   end_date: string | null
@@ -460,6 +464,7 @@ export interface ImmichAsset {
 export interface ImmichAlbumDetail {
   id: string
   name: string
+  description?: string | null
   asset_count: number
   thumbnail_asset_id: string | null
   external_url: string | null

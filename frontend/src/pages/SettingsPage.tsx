@@ -11,8 +11,8 @@ import { useModalA11y } from '@/hooks/useModalA11y'
 import { AlertBanner } from '@/components/ui/ErrorBanner'
 import { formatDate, formatDateTime, entityDetailPath } from '@/utils/format'
 import { isPushEnabled, subscribePush, unsubscribePush } from '@/utils/push'
-import type { ActivityItem, ImmichStatus, ThemePreference } from '@/types'
-import { Sun, Moon, Monitor, CircleUser, ArrowRight, Camera, HardDrive, LogOut, Trash2, Eye, EyeOff } from 'lucide-react'
+import type { ActivityItem, ImmichStatus, ThemePreference, TripCreationMode } from '@/types'
+import { Sun, Moon, Monitor, CircleUser, ArrowRight, Camera, HardDrive, LogOut, Trash2, Eye, EyeOff, PenLine } from 'lucide-react'
 
 const activityActionKeys: Record<ActivityItem['action'], string> = {
   created: 'dashboard.activityCreated',
@@ -324,6 +324,19 @@ export function SettingsPage() {
       }
     } finally {
       setIsTogglingPush(false)
+    }
+  }
+
+  const handleDefaultTripModeChange = async (mode: TripCreationMode) => {
+    if (user?.default_trip_mode === mode) return
+    setImmichError('')
+    clearImmichMessage()
+    try {
+      await api.me.update({ default_trip_mode: mode })
+      await refreshUser()
+      flashImmichMessage(t('settings.preferencesSaved'))
+    } catch (err) {
+      setImmichError(getErrorMessage(err))
     }
   }
 
@@ -742,6 +755,41 @@ export function SettingsPage() {
                 </div>
                 <p className="text-xs text-muted">{t('settings.immichKeyHint')}</p>
               </form>
+
+              <div className="border-t border-line pt-4 space-y-2.5">
+                <div>
+                  <p className="text-sm font-medium text-ink">{t('settings.defaultTripModeLabel')}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t('settings.defaultTripModeHint')}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                  <button
+                    type="button"
+                    aria-pressed={(user?.default_trip_mode ?? 'manual') === 'manual'}
+                    onClick={() => handleDefaultTripModeChange('manual')}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                      (user?.default_trip_mode ?? 'manual') === 'manual'
+                        ? 'bg-primary-600 text-white shadow-md ring-2 ring-primary/30'
+                        : 'bg-line/40 text-ink hover:bg-line dark:hover:bg-fill'
+                    }`}
+                  >
+                    <PenLine size={16} aria-hidden="true" />
+                    <span>{t('settings.defaultTripModeManual')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={user?.default_trip_mode === 'immich'}
+                    onClick={() => handleDefaultTripModeChange('immich')}
+                    className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
+                      user?.default_trip_mode === 'immich'
+                        ? 'bg-primary-600 text-white shadow-md ring-2 ring-primary/30'
+                        : 'bg-line/40 text-ink hover:bg-line dark:hover:bg-fill'
+                    }`}
+                  >
+                    <HardDrive size={16} aria-hidden="true" />
+                    <span>{t('settings.defaultTripModeImmich')}</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>

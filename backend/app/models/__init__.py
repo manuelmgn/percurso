@@ -1,6 +1,7 @@
 from app.models.enums import (
     UserRole,
     ThemePreference,
+    TripCreationMode,
     Visibility,
     MapMode,
     PlaceType,
@@ -41,6 +42,7 @@ __all__ = [
     "EntityVisitScore",
     "UserRole",
     "ThemePreference",
+    "TripCreationMode",
     "Visibility",
     "MapMode",
     "PlaceType",

@@ -291,10 +291,12 @@ async def list_albums(api_key: Optional[str]) -> list[dict]:
             if thumb_asset_id
             else None
         )
+        description = (item.get("description") or "").strip() or None
         albums.append(
             {
                 "id": album_id_str,
                 "name": item.get("albumName") or "Sem título",
+                "description": description,
                 "asset_count": int(item.get("assetCount") or 0),
                 "start_date": item.get("startDate"),
                 "end_date": item.get("endDate"),
@@ -447,6 +449,7 @@ async def get_album(
     return {
         "id": str(data.get("id") or album_id),
         "name": data.get("albumName") or "Álbum Immich",
+        "description": (data.get("description") or "").strip() or None,
         "asset_count": len(assets),
         "thumbnail_asset_id": thumb_asset_id,
         "external_url": external_url,

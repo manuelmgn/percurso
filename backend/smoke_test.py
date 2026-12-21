@@ -2145,6 +2145,24 @@ def main():
         pdb.query(Place).filter(Place.id.in_([p_edit_a, p_edit_b, p_edit_c])).delete(synchronize_session=False)
         pdb.commit()
 
+    # Default trip creation mode preference (manual vs immich)
+    r_me_mode_default = client1.get('/api/me/')
+    check('default_trip_mode defaults to manual',
+          r_me_mode_default.status_code == 200 and r_me_mode_default.json().get('default_trip_mode') == 'manual',
+          r_me_mode_default.text[:200])
+    r_me_mode_immich = client1.patch('/api/me/', json={'default_trip_mode': 'immich'})
+    check('patch default_trip_mode to immich',
+          r_me_mode_immich.status_code == 200 and r_me_mode_immich.json().get('default_trip_mode') == 'immich',
+          r_me_mode_immich.text[:200])
+    r_me_mode_invalid = client1.patch('/api/me/', json={'default_trip_mode': 'invalid'})
+    check('patch default_trip_mode rejects invalid value (422)',
+          r_me_mode_invalid.status_code == 422,
+          f'status={r_me_mode_invalid.status_code}')
+    r_me_mode_manual = client1.patch('/api/me/', json={'default_trip_mode': 'manual'})
+    check('patch default_trip_mode back to manual',
+          r_me_mode_manual.status_code == 200 and r_me_mode_manual.json().get('default_trip_mode') == 'manual',
+          r_me_mode_manual.text[:200])
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')
