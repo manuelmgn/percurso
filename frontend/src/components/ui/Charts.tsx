@@ -86,6 +86,7 @@ interface HoverState {
 /* ------------------------------------------------------------------ */
 
 const BAR_MARGIN = { top: 8, right: 8, bottom: 22, left: 30 }
+const HBAR_MARGIN = { top: 8, right: 16, bottom: 22, left: 44 }
 
 export function BarChart({
   data,
@@ -93,19 +94,99 @@ export function BarChart({
   tick,
   grid,
   label,
-}: { data: ChartDatum[]; height: number; label?: string } & ThemeStrokes) {
+  orientation = 'vertical',
+}: {
+  data: ChartDatum[]
+  height: number
+  label?: string
+  orientation?: 'vertical' | 'horizontal'
+} & ThemeStrokes) {
   const [wrapRef, width] = useElementWidth<HTMLDivElement>()
   const gradId = useId()
   const [hover, setHover] = useState<HoverState | null>(null)
   const clearHover = useCallback(() => setHover(null), [])
   useOutsideDismiss(wrapRef, hover !== null, clearHover)
 
-  const innerW = width - BAR_MARGIN.left - BAR_MARGIN.right
-  const innerH = height - BAR_MARGIN.top - BAR_MARGIN.bottom
   const max = Math.max(1, ...data.map((d) => d.value))
   const step = Math.max(1, Math.ceil(max / 4))
-  const yMax = step * 4
-  const yTicks = [0, step, step * 2, step * 3, yMax]
+  const scaleMax = step * 4
+  const ticks = [0, step, step * 2, step * 3, scaleMax]
+
+  if (orientation === 'horizontal') {
+    const svgHeight = Math.max(height, data.length * 34 + HBAR_MARGIN.top + HBAR_MARGIN.bottom)
+    const innerW = width - HBAR_MARGIN.left - HBAR_MARGIN.right
+    const innerH = svgHeight - HBAR_MARGIN.top - HBAR_MARGIN.bottom
+    const band = innerH / data.length
+    const barH = Math.min(28, band * 0.62)
+
+    return (
+      <div ref={wrapRef} className="relative">
+        {width > 0 && (
+          <svg width={width} height={svgHeight} role="img" aria-label={label}>
+            <defs>
+              <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#C1075D" />
+                <stop offset="100%" stopColor="#EC3D80" />
+              </linearGradient>
+            </defs>
+            {/* vertical grid + x ticks */}
+            {ticks.map((v) => {
+              const x = HBAR_MARGIN.left + (v / scaleMax) * innerW
+              return (
+                <g key={v}>
+                  <line x1={x} x2={x} y1={HBAR_MARGIN.top} y2={HBAR_MARGIN.top + innerH} stroke={grid} strokeDasharray="3 3" />
+                  <text x={x} y={svgHeight - 6} textAnchor="middle" fontSize={11} fill={tick}>
+                    {v}
+                  </text>
+                </g>
+              )
+            })}
+            {/* horizontal bars + y labels */}
+            {data.map((d, i) => {
+              const w = (d.value / scaleMax) * innerW
+              const x = HBAR_MARGIN.left
+              const y = HBAR_MARGIN.top + i * band + (band - barH) / 2
+              const barW = Math.max(w, d.value > 0 ? 2 : 0)
+              return (
+                <g key={d.label}>
+                  <text
+                    x={HBAR_MARGIN.left - 10}
+                    y={y + barH / 2}
+                    textAnchor="end"
+                    dominantBaseline="central"
+                    fontSize={11}
+                    fill={tick}
+                  >
+                    {d.label}
+                  </text>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={barW}
+                    height={barH}
+                    rx={6}
+                    fill={`url(#${gradId})`}
+                    opacity={hover && hover.index !== i ? 0.55 : 1}
+                    onMouseEnter={() => setHover({ index: i, x: x + barW / 2, y })}
+                    onMouseLeave={() => setHover(null)}
+                    onClick={() => setHover({ index: i, x: x + barW / 2, y })}
+                  />
+                </g>
+              )
+            })}
+          </svg>
+        )}
+        {hover && (
+          <ChartTooltip x={hover.x} y={hover.y} width={width}>
+            {data[hover.index].label}: {data[hover.index].value}
+          </ChartTooltip>
+        )}
+      </div>
+    )
+  }
+
+  const innerW = width - BAR_MARGIN.left - BAR_MARGIN.right
+  const innerH = height - BAR_MARGIN.top - BAR_MARGIN.bottom
   const xEvery = Math.ceil(data.length / 10)
 
   const band = innerW / data.length
@@ -122,8 +203,8 @@ export function BarChart({
             </linearGradient>
           </defs>
           {/* horizontal grid + y ticks */}
-          {yTicks.map((v) => {
-            const y = BAR_MARGIN.top + innerH - (v / yMax) * innerH
+          {ticks.map((v) => {
+            const y = BAR_MARGIN.top + innerH - (v / scaleMax) * innerH
             return (
               <g key={v}>
                 <line x1={BAR_MARGIN.left} x2={width - BAR_MARGIN.right} y1={y} y2={y} stroke={grid} strokeDasharray="3 3" />
@@ -135,7 +216,7 @@ export function BarChart({
           })}
           {/* bars */}
           {data.map((d, i) => {
-            const h = (d.value / yMax) * innerH
+            const h = (d.value / scaleMax) * innerH
             const x = BAR_MARGIN.left + i * band + (band - barW) / 2
             const y = BAR_MARGIN.top + innerH - h
             return (

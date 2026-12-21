@@ -119,7 +119,7 @@ export function StatsPage() {
             <p className="mt-4 text-sm text-muted">{t('stats.chartNoData')}</p>
           ) : (
             <div className="mt-4">
-              <BarChart data={tripsPerYear} height={220} tick={tickFill} grid={gridStroke} label={t('stats.tripsByYear')} />
+              <BarChart data={tripsPerYear} height={220} orientation="horizontal" tick={tickFill} grid={gridStroke} label={t('stats.tripsByYear')} />
             </div>
           )}
         </section>
