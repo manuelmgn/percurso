@@ -11,16 +11,20 @@ import { PageShell } from '@/components/PageShell'
 import { ListResultsShell, ListSearchField, ListSelectField } from '@/components/ui/ListFilters'
 import { visibilityLabelKey } from '@/utils/format'
 import type { ProjectListItem } from '@/types'
-import { CircleCheck } from 'lucide-react'
+import { CircleCheck, Sparkles } from 'lucide-react'
 
 type ProjectSort = 'recent' | 'alpha' | 'progress'
+type ProjectStatusFilter = 'todos' | 'ativos' | 'concluidos'
 
 interface ProjectFilters {
   query: string
   sort: ProjectSort
+  status: ProjectStatusFilter
 }
 
-const DEFAULT_FILTERS: ProjectFilters = { query: '', sort: 'recent' }
+const DEFAULT_FILTERS: ProjectFilters = { query: '', sort: 'recent', status: 'todos' }
+
+const STATUS_FILTERS: ProjectStatusFilter[] = ['todos', 'ativos', 'concluidos']
 
 export function ProjectsPage() {
   const { t } = useTranslation()
@@ -36,6 +40,8 @@ export function ProjectsPage() {
   const visibleProjects = useMemo(() => {
     const query = filters.query.trim().toLowerCase()
     const filtered = projects.filter((project) => {
+      if (filters.status === 'ativos' && project.is_completed) return false
+      if (filters.status === 'concluidos' && !project.is_completed) return false
       if (!query) return true
       return project.name.toLowerCase().includes(query) || (project.description ?? '').toLowerCase().includes(query)
     })
@@ -52,7 +58,7 @@ export function ProjectsPage() {
     })
   }, [projects, filters])
 
-  const hasActiveFilters = filters.query.trim() !== ''
+  const hasActiveFilters = filters.query.trim() !== '' || filters.status !== 'todos'
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
@@ -102,6 +108,21 @@ export function ProjectsPage() {
             hasActiveFilters={hasActiveFilters}
             onClearFilters={() => setFilters(DEFAULT_FILTERS)}
             noResultsMessage={t('projects.noResults')}
+            toolbarLeft={
+              <nav className="flex flex-wrap gap-2" aria-label={t('projects.filters')}>
+                {STATUS_FILTERS.map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className="chip"
+                    data-active={filters.status === f}
+                    onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
+                  >
+                    {t(`projects.filter.${f}`)}
+                  </button>
+                ))}
+              </nav>
+            }
           >
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {visibleProjects.map((project) => (
@@ -114,11 +135,16 @@ export function ProjectsPage() {
                     <p className="font-display font-semibold text-ink">
                       {project.name}
                     </p>
-                    {project.is_completed && (
+                    {project.is_smart ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-tint px-2 py-1 text-xs font-medium text-primary">
+                        <Sparkles size={11} aria-hidden="true" />
+                        {t('projects.smartBadge')}
+                      </span>
+                    ) : project.is_completed ? (
                       <span className="rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900/20 dark:text-green-300">
                         {t('projects.completedBadge')}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   {project.description && (
                     <p className="mt-1 line-clamp-2 text-sm text-muted">
@@ -126,11 +152,19 @@ export function ProjectsPage() {
                     </p>
                   )}
                   <div className="mt-auto pt-4">
-                    <ProgressBar percent={project.progress_percent} heightClass="h-2" roundedClass="rounded-full" fillClass="bg-primary-600" />
-                    <p className="mt-2 text-xs text-muted">
-                      {t('projects.progressText', { visited: project.visited_places, total: project.total_places })} · {Math.round(project.progress_percent)}% ·{' '}
-                      {t(visibilityLabelKey(project.visibility))}
-                    </p>
+                    {project.is_smart ? (
+                      <p className="text-xs text-muted">
+                        {t('projects.smartSubtitle')} · {t(visibilityLabelKey(project.visibility))}
+                      </p>
+                    ) : (
+                      <>
+                        <ProgressBar percent={project.progress_percent} heightClass="h-2" roundedClass="rounded-full" fillClass="bg-primary-600" />
+                        <p className="mt-2 text-xs text-muted">
+                          {t('projects.progressText', { visited: project.visited_places, total: project.total_places })} · {Math.round(project.progress_percent)}% ·{' '}
+                          {t(visibilityLabelKey(project.visibility))}
+                        </p>
+                      </>
+                    )}
                   </div>
                 </Link>
               ))}
