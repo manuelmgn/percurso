@@ -639,10 +639,10 @@ export function TripEditPage() {
           </div>
 
           <div className="flex flex-col gap-2 border-t border-line pt-5 sm:flex-row lg:flex-col xl:flex-row">
-            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto lg:w-full xl:flex-1">
               {isSubmitting ? t('tripEdit.saving') : t('actions.save')}
             </button>
-            <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto">
+            <button type="button" onClick={handleCancel} className="btn-outline w-full sm:w-auto lg:w-full xl:flex-1">
               {t('actions.cancel')}
             </button>
           </div>

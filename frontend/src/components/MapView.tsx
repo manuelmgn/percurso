@@ -12,14 +12,17 @@ interface MapViewProps {
   height?: string
   connectMarkers?: boolean
   zoomable?: boolean
+  fullBleed?: boolean
 }
 
-function MapLoading({ height }: { height: string }) {
+function MapLoading({ height, fullBleed }: { height: string; fullBleed?: boolean }) {
   const { t } = useTranslation()
   return (
     <div
       style={{ height }}
-      className="flex w-full items-center justify-center rounded-card border border-line bg-surface text-sm text-muted"
+      className={`flex w-full items-center justify-center bg-surface text-sm text-muted ${
+        fullBleed ? '' : 'rounded-card border border-line'
+      }`}
       role="status"
     >
       {t('map.loading')}
@@ -30,7 +33,7 @@ function MapLoading({ height }: { height: string }) {
 export function MapView(props: MapViewProps) {
   const height = props.height || '350px'
   return (
-    <Suspense fallback={<MapLoading height={height} />}>
+    <Suspense fallback={<MapLoading height={height} fullBleed={props.fullBleed} />}>
       <MapViewInner {...props} />
     </Suspense>
   )

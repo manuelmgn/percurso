@@ -47,13 +47,13 @@ function FullscreenMapDialog({ markers, onClose }: { markers: MapMarker[]; onClo
       tabIndex={-1}
       className="fixed inset-0 z-50 bg-bg focus:outline-none"
     >
-      <MapView height="100%" markers={markers} zoomable />
+      <MapView height="100%" markers={markers} zoomable fullBleed />
       {/* Leaflet's panes and controls sit at z-index 400–800, so the close
           button needs to climb above them. */}
       <button
         type="button"
         onClick={onClose}
-        className="absolute right-4 top-4 z-[1000] inline-flex items-center gap-1.5 rounded-pill bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-pop transition-opacity hover:opacity-90"
+        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-[1000] inline-flex items-center gap-1.5 rounded-pill bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-pop transition-opacity hover:opacity-90"
       >
         <X size={16} aria-hidden="true" />
         {t('map.exitFullscreen')}

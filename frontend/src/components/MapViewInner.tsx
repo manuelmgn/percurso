@@ -48,6 +48,8 @@ interface MapViewInnerProps {
   connectMarkers?: boolean
   /** Allow zooming via controls, wheel, double-click, pinch, and keyboard. */
   zoomable?: boolean
+  /** Omit card rounding and border (used for fullscreen overlays). */
+  fullBleed?: boolean
 }
 
 // Brand pin colours, rotating by marker order (spec §6.5): magenta, coral,
@@ -102,6 +104,7 @@ export default function MapViewInner({
   height = '350px',
   connectMarkers = false,
   zoomable = false,
+  fullBleed = false,
 }: MapViewInnerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
@@ -258,7 +261,7 @@ export default function MapViewInner({
     <div
       ref={containerRef}
       style={{ height }}
-      className="relative z-0 w-full overflow-hidden rounded-card border border-line"
+      className={`relative z-0 w-full overflow-hidden ${fullBleed ? '' : 'rounded-card border border-line'}`}
       role="application"
       aria-label={t('map.ariaLabel')}
     />
