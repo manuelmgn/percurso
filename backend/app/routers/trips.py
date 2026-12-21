@@ -37,6 +37,14 @@ async def create_trip(
         auto_immich_cover = await immich_service.verify_album_and_get_thumbnail(
             caller_key, payload.immich_album_id
         )
+        if payload.cover_immich_asset_id is not None:
+            allowed_ids = await immich_service.get_album_asset_ids(
+                user.id, caller_key, payload.immich_album_id
+            )
+            if payload.cover_immich_asset_id not in allowed_ids:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fotografia não encontrada")
+    elif payload.cover_immich_asset_id is not None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Fotografia não encontrada")
 
     trip = trip_service.create_trip(db, user, payload, auto_immich_cover=auto_immich_cover)
     activity_service.log_activity(db, user, EntityAction.CREATED, EntityType.TRIP, trip.id, trip_display_name(trip))

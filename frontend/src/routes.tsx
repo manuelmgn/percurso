@@ -73,6 +73,12 @@ export const APP_ROUTES: AppRouteConfig[] = [
     depth: 1,
   }),
   defineLazyRoute({
+    path: 'viagens/importar-immich',
+    loader: () => import('@/pages/ImmichBatchImportPage').then((m) => ({ default: m.ImmichBatchImportPage })),
+    skeleton: 'list',
+    depth: 1,
+  }),
+  defineLazyRoute({
     path: 'viagens/:id',
     loader: () => import('@/pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage })),
     skeleton: 'detail',

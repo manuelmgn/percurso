@@ -42,6 +42,7 @@ import type {
   ImmichStatus,
   ImmichAlbumSummary,
   ImmichAlbumDetail,
+  ImmichAlbumPreview,
 } from './types'
 
 const CACHE_TTL_MS = 60_000
@@ -442,6 +443,8 @@ export const api = {
       }),
     deleteKey: () => fetchJson<ImmichStatus>('/api/immich/key', { method: 'DELETE' }),
     albums: () => fetchJson<ImmichAlbumSummary[]>('/api/immich/albums'),
+    albumPreview: (albumId: string) =>
+      fetchJson<ImmichAlbumPreview>(`/api/immich/albums/${encodeURIComponent(albumId)}/preview`),
     tripAlbum: (tripId: number) => fetchJson<ImmichAlbumDetail>(`/api/immich/trips/${tripId}/album`),
   },
 }

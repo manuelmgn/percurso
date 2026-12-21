@@ -2163,6 +2163,78 @@ def main():
           r_me_mode_manual.status_code == 200 and r_me_mode_manual.json().get('default_trip_mode') == 'manual',
           r_me_mode_manual.text[:200])
 
+    # Immich cover on create without immich_album_id must be rejected (404)
+    r_orphan_cover = client1.post('/api/trips/', json={
+        'title': 'Capa órfã',
+        'start_date': '2026-08-01',
+        'cover_immich_asset_id': '11111111-1111-1111-1111-111111111111',
+    })
+    check('create trip rejects cover_immich_asset_id without immich_album_id (404)',
+          r_orphan_cover.status_code == 404,
+          f'status={r_orphan_cover.status_code}')
+
+    # Pure extraction helper for Immich album preview (thumbnails, EXIF places, people)
+    from app.services import immich_service
+    prev_assets, sugg_places, sugg_people = immich_service.extract_album_suggestions(
+        [
+            {
+                'id': 'a1',
+                'type': 'IMAGE',
+                'exifInfo': {
+                    'city': 'Porto',
+                    'state': 'Norte',
+                    'country': 'Portugal',
+                    'latitude': 41.15,
+                    'longitude': -8.61,
+                    'dateTimeOriginal': '2026-07-10T23:30:00Z',
+                },
+                'people': [{'name': 'Ana'}, {'name': 'Carlos'}],
+            },
+            {
+                'id': 'v1',
+                'type': 'VIDEO',
+                'exifInfo': {'city': 'IgnoredVideo'},
+            },
+            {
+                'id': 'a2',
+                'type': 'IMAGE',
+                'exifInfo': {
+                    'city': 'porto',
+                    'state': 'Norte',
+                    'country': 'Portugal',
+                    'dateTimeOriginal': '2026-07-11T10:00:00Z',
+                },
+                'people': [{'name': 'ana'}],
+            },
+            {
+                'id': 'a3',
+                'type': 'IMAGE',
+                'exifInfo': {
+                    'city': 'Braga',
+                    'state': 'Norte',
+                    'country': 'Portugal',
+                    'dateTimeOriginal': '2026-07-12T12:00:00Z',
+                },
+                'people': [],
+            },
+        ],
+        tz_name='Europe/Lisbon',
+    )
+    check('extract_album_suggestions filters non-images and keeps preview assets',
+          [a['id'] for a in prev_assets] == ['a1', 'a2', 'a3'],
+          str(prev_assets))
+    check('extract_album_suggestions groups EXIF places chronologically with tz-aware dates',
+          len(sugg_places) == 2
+          and sugg_places[0]['name'] == 'Porto'
+          and sugg_places[0]['visit_dates'] == ['2026-07-11']
+          and sugg_places[0]['photo_count'] == 2
+          and sugg_places[1]['name'] == 'Braga'
+          and sugg_places[1]['visit_dates'] == ['2026-07-12'],
+          str(sugg_places))
+    check('extract_album_suggestions ranks people by frequency case-insensitively',
+          sugg_people == ['Ana', 'Carlos'],
+          str(sugg_people))
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

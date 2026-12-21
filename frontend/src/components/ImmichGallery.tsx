@@ -45,6 +45,7 @@ export function ImmichAlbumPickerModal({
   const [albums, setAlbums] = useState<ImmichAlbumSummary[] | null>(null)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const [onlyUnlinked, setOnlyUnlinked] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -62,9 +63,11 @@ export function ImmichAlbumPickerModal({
     }
   }, [t])
 
-  const filtered = (albums ?? []).filter((a) =>
-    a.name.toLowerCase().includes(query.trim().toLowerCase())
-  )
+  const filtered = (albums ?? []).filter((a) => {
+    if (onlyUnlinked && a.linked_trip_id && a.id !== currentAlbumId) return false
+    return a.name.toLowerCase().includes(query.trim().toLowerCase())
+  })
+  const hasLinkedAlbums = (albums ?? []).some((a) => Boolean(a.linked_trip_id) && a.id !== currentAlbumId)
 
   const handleChoose = async (album: ImmichAlbumSummary) => {
     if (savingId) return
@@ -109,16 +112,28 @@ export function ImmichAlbumPickerModal({
           </button>
         </div>
 
-        <div className="relative mt-4">
-          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('trip.immichSearchPlaceholder')}
-            className="input w-full pl-9"
-            autoFocus
-          />
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('trip.immichSearchPlaceholder')}
+              className="input w-full pl-9"
+              autoFocus
+            />
+          </div>
+          {hasLinkedAlbums && (
+            <button
+              type="button"
+              className="chip shrink-0"
+              data-active={onlyUnlinked}
+              onClick={() => setOnlyUnlinked((v) => !v)}
+            >
+              {t('trip.immichOnlyUnlinked')}
+            </button>
+          )}
         </div>
 
         <AlertBanner small className="mt-3" message={error} />
@@ -171,6 +186,13 @@ export function ImmichAlbumPickerModal({
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                       <Check size={12} aria-hidden="true" />
                       {t('trip.immichSelected')}
+                    </span>
+                  ) : album.linked_trip_id ? (
+                    <span
+                      title={album.linked_trip_title ?? undefined}
+                      className="inline-flex shrink-0 items-center rounded-full border border-line bg-fill px-2.5 py-0.5 text-xs font-medium text-muted"
+                    >
+                      {t('trip.immichAlreadyLinked')}
                     </span>
                   ) : null}
                 </button>

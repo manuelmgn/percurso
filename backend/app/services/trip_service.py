@@ -132,7 +132,11 @@ def create_trip(
         external_links=_normalise_external_links(data.external_links) or None,
         immich_album_id=data.immich_album_id,
         immich_owner_id=user.id if data.immich_album_id is not None else None,
-        cover_immich_asset_id=auto_immich_cover if data.immich_album_id is not None else None,
+        cover_immich_asset_id=(
+            (data.cover_immich_asset_id or auto_immich_cover)
+            if data.immich_album_id is not None
+            else None
+        ),
     )
     db.add(trip)
     db.flush()

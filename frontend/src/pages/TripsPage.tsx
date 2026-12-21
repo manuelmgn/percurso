@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Route } from 'lucide-react'
+import { Layers, Route } from 'lucide-react'
 import { useTranslation } from '@/i18n'
 import { api } from '@/api'
 import { useApiResource, usePersistentFilters } from '@/hooks/useApiResource'
@@ -37,6 +37,20 @@ export function TripsPage() {
   )
   // Filters survive navigation, scoped per user (shared hook).
   const [filters, setFilters] = usePersistentFilters<TripFilters>('viagens:filters', user?.id, DEFAULT_FILTERS)
+  const [immichEnabled, setImmichEnabled] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    api.immich
+      .status()
+      .then((res) => {
+        if (!cancelled) setImmichEnabled(res.enabled)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const visibleTrips = useMemo(() => {
     const query = filters.query.trim().toLowerCase()
@@ -65,9 +79,20 @@ export function TripsPage() {
 
   return (
     <PageShell skeleton="list" isLoading={isLoading}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{t('trips.title')}</h1>
-        <CreateButton to="/viagens/novo" label={t('trips.create')} shortLabel={t('trips.createShort')} />
+        <div className="flex items-center gap-2">
+          {immichEnabled && (
+            <Link
+              to="/viagens/importar-immich"
+              className="btn-outline inline-flex items-center gap-1.5 text-sm"
+            >
+              <Layers size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">{t('immichImport.entryBtn')}</span>
+            </Link>
+          )}
+          <CreateButton to="/viagens/novo" label={t('trips.create')} shortLabel={t('trips.createShort')} />
+        </div>
       </div>
       <ErrorBanner message={error} />
 

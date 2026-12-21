@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user, validate_csrf
 from app.config import settings
 from app.database import get_db
-from app.models import User
+from app.models import User, Place, PlaceType
 from app.routers.guards import get_visible_trip_or_404
-from app.services import immich_service
+from app.services import immich_service, visibility_service
+from app.services.trip_service import trip_display_name
+from sqlalchemy import func
 
 router = APIRouter(prefix="/api/immich", tags=["immich"])
 
@@ -35,6 +37,43 @@ class ImmichAlbumSummary(BaseModel):
     end_date: Optional[str] = None
     thumbnail_asset_id: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    linked_trip_id: Optional[int] = None
+    linked_trip_title: Optional[str] = None
+
+
+class ImmichPreviewAsset(BaseModel):
+    id: str
+    thumbnail_url: str
+    preview_url: str
+    taken_at: Optional[str] = None
+
+
+class ImmichPlaceSuggestion(BaseModel):
+    name: str
+    state: Optional[str] = None
+    country: Optional[str] = None
+    query: str
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    photo_count: int
+    visit_dates: list[str] = Field(default_factory=list)
+    matched_place_id: Optional[int] = None
+    matched_place_name: Optional[str] = None
+    matched_place_type: Optional[PlaceType] = None
+    matched_place_hierarchy: Optional[dict] = None
+
+
+class ImmichAlbumPreview(BaseModel):
+    id: str
+    name: str
+    description: Optional[str] = None
+    asset_count: int
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    thumbnail_asset_id: Optional[str] = None
+    preview_assets: list[ImmichPreviewAsset] = Field(default_factory=list)
+    suggested_places: list[ImmichPlaceSuggestion] = Field(default_factory=list)
+    suggested_people: list[str] = Field(default_factory=list)
 
 
 class ImmichAsset(BaseModel):
@@ -106,9 +145,63 @@ def delete_immich_api_key(
 
 
 @router.get("/albums", response_model=list[ImmichAlbumSummary])
-async def list_immich_albums(user: User = Depends(get_current_user)):
+async def list_immich_albums(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     api_key = immich_service.decrypt_api_key(user.immich_api_key)
-    return await immich_service.list_albums(api_key)
+    albums = await immich_service.list_albums(api_key)
+    if albums:
+        visible_trips = visibility_service.get_visible_trips(db, user)
+        linked_by_album: dict[str, tuple[int, str]] = {}
+        for trip in visible_trips:
+            if trip.immich_album_id and trip.immich_album_id not in linked_by_album:
+                linked_by_album[trip.immich_album_id] = (trip.id, trip_display_name(trip))
+        for album in albums:
+            match = linked_by_album.get(album["id"])
+            if match:
+                album["linked_trip_id"], album["linked_trip_title"] = match
+    return albums
+
+
+@router.get("/albums/{album_id}/preview", response_model=ImmichAlbumPreview)
+async def get_immich_album_preview(
+    album_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    api_key = immich_service.decrypt_api_key(user.immich_api_key)
+    preview = await immich_service.get_album_preview(api_key, album_id, tz_name=user.timezone)
+    # Match suggested EXIF place names against locally cached Place rows
+    # (case-insensitive exact name match) so adding known places is instant.
+    suggestions = preview.get("suggested_places") or []
+    if suggestions:
+        names_lower = {s["name"].casefold() for s in suggestions}
+        cached_places = (
+            db.query(Place)
+            .filter(func.lower(Place.name).in_(list(names_lower)))
+            .all()
+        )
+        by_name: dict[str, list[Place]] = {}
+        for p in cached_places:
+            by_name.setdefault(p.name.casefold(), []).append(p)
+        for s in suggestions:
+            candidates = by_name.get(s["name"].casefold()) or []
+            if not candidates:
+                continue
+            chosen = candidates[0]
+            if len(candidates) > 1 and s.get("country"):
+                country_cf = s["country"].casefold()
+                for c in candidates:
+                    c_country = ((c.hierarchy or {}).get("country") or "").casefold()
+                    if c_country == country_cf:
+                        chosen = c
+                        break
+            s["matched_place_id"] = chosen.id
+            s["matched_place_name"] = chosen.name
+            s["matched_place_type"] = chosen.place_type
+            s["matched_place_hierarchy"] = chosen.hierarchy
+    return preview
 
 
 @router.get("/trips/{trip_id}/album", response_model=ImmichAlbumDetail)

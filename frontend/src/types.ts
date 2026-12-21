@@ -405,6 +405,7 @@ export interface TripCreate {
   participant_ids?: number[]
   visible_user_ids?: number[]
   immich_album_id?: string
+  cover_immich_asset_id?: string
 }
 
 export interface TripUpdate {
@@ -446,6 +447,43 @@ export interface ImmichAlbumSummary {
   end_date: string | null
   thumbnail_asset_id: string | null
   thumbnail_url: string | null
+  linked_trip_id?: number | null
+  linked_trip_title?: string | null
+}
+
+export interface ImmichPreviewAsset {
+  id: string
+  thumbnail_url: string
+  preview_url: string
+  taken_at: string | null
+}
+
+export interface ImmichPlaceSuggestion {
+  name: string
+  state: string | null
+  country: string | null
+  query: string
+  lat: number | null
+  lon: number | null
+  photo_count: number
+  visit_dates: string[]
+  matched_place_id: number | null
+  matched_place_name: string | null
+  matched_place_type: PlaceType | null
+  matched_place_hierarchy: Record<string, string> | null
+}
+
+export interface ImmichAlbumPreview {
+  id: string
+  name: string
+  description?: string | null
+  asset_count: number
+  start_date: string | null
+  end_date: string | null
+  thumbnail_asset_id: string | null
+  preview_assets: ImmichPreviewAsset[]
+  suggested_places: ImmichPlaceSuggestion[]
+  suggested_people: string[]
 }
 
 export interface ImmichAsset {

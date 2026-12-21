@@ -10,8 +10,10 @@ import base64
 import hashlib
 import re
 import time
+from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
@@ -336,6 +338,7 @@ async def _fetch_album_assets_via_search(
             "albumIds": [album_id],
             "type": "IMAGE",
             "withExif": True,
+            "withPeople": True,
             "order": sort_order,
             "size": 1000,
             "page": page,
@@ -454,6 +457,177 @@ async def get_album(
         "thumbnail_asset_id": thumb_asset_id,
         "external_url": external_url,
         "assets": assets,
+    }
+
+
+def _iso_day(raw_timestamp: Optional[str], tz_name: Optional[str]) -> Optional[str]:
+    """Convert an Immich ISO timestamp into a YYYY-MM-DD calendar date in the
+    user's timezone (falling back to UTC)."""
+    if not raw_timestamp or not isinstance(raw_timestamp, str):
+        return None
+    cleaned = raw_timestamp.strip()
+    if len(cleaned) >= 10 and re.match(r"^\d{4}-\d{2}-\d{2}$", cleaned[:10]) and len(cleaned) == 10:
+        return cleaned
+    try:
+        dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    try:
+        tz = ZoneInfo(tz_name) if tz_name else timezone.utc
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = timezone.utc
+    return dt.astimezone(tz).date().isoformat()
+
+
+def extract_album_suggestions(
+    raw_assets: list[dict],
+    *,
+    tz_name: Optional[str] = None,
+    max_preview_assets: int = 12,
+) -> tuple[list[dict], list[dict], list[str]]:
+    """Extract (preview_assets, suggested_places, suggested_people) from raw
+    Immich asset dicts. Pure helper so it can be unit-tested without Immich."""
+    preview_assets: list[dict] = []
+    # Preserve chronological order of first appearance for places.
+    place_buckets: dict[tuple[str, str], dict] = {}
+    people_counts: dict[str, tuple[str, int]] = {}
+
+    for item in raw_assets or []:
+        if not isinstance(item, dict):
+            continue
+        asset_id = item.get("id")
+        if not asset_id or not is_valid_id(str(asset_id)):
+            continue
+        asset_type = item.get("type")
+        if asset_type and asset_type != "IMAGE":
+            continue
+        asset_id_str = str(asset_id)
+        exif = item.get("exifInfo") or {}
+        taken_at = exif.get("dateTimeOriginal") or item.get("fileCreatedAt")
+
+        if len(preview_assets) < max_preview_assets:
+            preview_assets.append(
+                {
+                    "id": asset_id_str,
+                    "thumbnail_url": f"/api/immich/assets/{asset_id_str}/thumbnail?size=thumbnail",
+                    "preview_url": f"/api/immich/assets/{asset_id_str}/thumbnail?size=preview",
+                    "taken_at": taken_at,
+                }
+            )
+
+        # Collect city/state/country suggestions from EXIF
+        city = (exif.get("city") or "").strip()
+        state = (exif.get("state") or "").strip()
+        country = (exif.get("country") or "").strip()
+        primary_name = city or state
+        if primary_name:
+            key = (primary_name.casefold(), country.casefold())
+            day = _iso_day(taken_at, tz_name)
+            bucket = place_buckets.get(key)
+            if bucket is None:
+                bucket = {
+                    "name": primary_name,
+                    "state": state or None,
+                    "country": country or None,
+                    "query": ", ".join(p for p in (primary_name, state if state and state.casefold() != primary_name.casefold() else "", country) if p),
+                    "lat": exif.get("latitude"),
+                    "lon": exif.get("longitude"),
+                    "photo_count": 0,
+                    "visit_dates": set(),
+                }
+                place_buckets[key] = bucket
+            bucket["photo_count"] += 1
+            if bucket["lat"] is None and exif.get("latitude") is not None:
+                bucket["lat"] = exif.get("latitude")
+                bucket["lon"] = exif.get("longitude")
+            if day:
+                bucket["visit_dates"].add(day)
+
+        # Collect tagged people (Immich face recognition)
+        for person in item.get("people") or []:
+            if not isinstance(person, dict):
+                continue
+            pname = (person.get("name") or "").strip()
+            if not pname:
+                continue
+            pkey = pname.casefold()
+            if pkey in people_counts:
+                orig, cnt = people_counts[pkey]
+                people_counts[pkey] = (orig, cnt + 1)
+            else:
+                people_counts[pkey] = (pname, 1)
+
+    suggested_places = [
+        {
+            "name": b["name"],
+            "state": b["state"],
+            "country": b["country"],
+            "query": b["query"],
+            "lat": b["lat"],
+            "lon": b["lon"],
+            "photo_count": b["photo_count"],
+            "visit_dates": sorted(b["visit_dates"]),
+        }
+        for b in place_buckets.values()
+    ]
+    suggested_people = [
+        name for name, _ in sorted(people_counts.values(), key=lambda x: (-x[1], x[0].casefold()))
+    ]
+    return preview_assets, suggested_places, suggested_people
+
+
+async def get_album_preview(
+    api_key: Optional[str],
+    album_id: str,
+    *,
+    tz_name: Optional[str] = None,
+) -> dict:
+    """Fetch an Immich album's preview thumbnails, EXIF place suggestions, and
+    tagged people for the caller's own trip-creation flow."""
+    if not is_valid_id(album_id):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="ID de álbum Immich inválido")
+    base, headers = _require_auth(api_key)
+    client = _get_client()
+    try:
+        response = await client.get(f"{base}/api/albums/{album_id}", headers=headers)
+    except httpx.RequestError:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Não foi possível contactar o servidor Immich",
+        )
+    if response.status_code == 400:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Álbum não encontrado no Immich")
+    _raise_for_immich_status(response, "Álbum não encontrado no Immich")
+    data = _parse_json(response)
+
+    raw_assets = data.get("assets")
+    expected_count = int(data.get("assetCount") or 0)
+    # Always fetch via search when assets are omitted or lack people metadata
+    if raw_assets is None or (len(raw_assets) == 0 and expected_count > 0):
+        raw_assets = await _fetch_album_assets_via_search(
+            client, base, headers, album_id, "asc"
+        )
+
+    preview_assets, suggested_places, suggested_people = extract_album_suggestions(
+        raw_assets or [], tz_name=tz_name
+    )
+
+    thumb_id = data.get("albumThumbnailAssetId")
+    thumb_asset_id = str(thumb_id) if thumb_id and is_valid_id(str(thumb_id)) else None
+
+    return {
+        "id": str(data.get("id") or album_id),
+        "name": data.get("albumName") or "Sem título",
+        "description": (data.get("description") or "").strip() or None,
+        "asset_count": expected_count or len(raw_assets or []),
+        "start_date": data.get("startDate"),
+        "end_date": data.get("endDate"),
+        "thumbnail_asset_id": thumb_asset_id,
+        "preview_assets": preview_assets,
+        "suggested_places": suggested_places,
+        "suggested_people": suggested_people,
     }
 
 

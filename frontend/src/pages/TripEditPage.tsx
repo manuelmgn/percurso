@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { HardDrive, Image as ImageIcon, PenLine, X } from 'lucide-react'
+import { HardDrive, Image as ImageIcon, Layers, Loader2, MapPin, PenLine, Plus, Star, Users, X } from 'lucide-react'
 import { api } from '@/api'
 import { getErrorMessage } from '@/hooks/useApiResource'
 import { useDirtyForm } from '@/hooks/useDirtyForm'
@@ -19,7 +19,7 @@ import { TripCreateExtras } from '@/components/TripCreateExtras'
 import { ImmichAlbumPickerModal } from '@/components/ImmichGallery'
 import { formatDate, formatTripDateRange, toIsoDate } from '@/utils/format'
 import { toggleId, parseCompanionsText } from '@/utils/forms'
-import type { ImmichAlbumSummary, ImmichStatus, ProjectListItem, SavedCompanion, Trip, TripCreationMode, UserDirectoryItem, Visibility } from '@/types'
+import type { ImmichAlbumPreview, ImmichAlbumSummary, ImmichPlaceSuggestion, ImmichStatus, ProjectListItem, SavedCompanion, Trip, TripCreationMode, UserDirectoryItem, Visibility } from '@/types'
 
 type CompanionSuggestion =
   | { kind: 'user'; user: UserDirectoryItem }
@@ -64,6 +64,13 @@ export function TripEditPage() {
   const [isImmichPickerOpen, setIsImmichPickerOpen] = useState(false)
   const [initialImmichAlbumId, setInitialImmichAlbumId] = useState<string | null>(null)
   const [selectedImmichAlbum, setSelectedImmichAlbum] = useState<ImmichAlbumSummary | null>(null)
+  const [immichPreview, setImmichPreview] = useState<ImmichAlbumPreview | null>(null)
+  const [isLoadingImmichPreview, setIsLoadingImmichPreview] = useState(false)
+  const [coverImmichAssetId, setCoverImmichAssetId] = useState<string | null>(null)
+  const [dismissedPlaceKeys, setDismissedPlaceKeys] = useState<string[]>([])
+  const [addingPlaceKey, setAddingPlaceKey] = useState<string | null>(null)
+  const [isAddingAllPlaces, setIsAddingAllPlaces] = useState(false)
+  const [placeSuggestionError, setPlaceSuggestionError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -163,6 +170,35 @@ export function TripEditPage() {
     load()
     return () => { cancelled = true }
   }, [id, isEdit, user?.id, user?.default_trip_mode, t])
+
+  // Load album preview (thumbnails, EXIF place suggestions, tagged people)
+  // whenever an album is picked in Immich creation mode.
+  useEffect(() => {
+    if (isEdit || !selectedImmichAlbum || !immichStatus?.enabled) {
+      setImmichPreview(null)
+      setIsLoadingImmichPreview(false)
+      return
+    }
+    let cancelled = false
+    setIsLoadingImmichPreview(true)
+    setPlaceSuggestionError('')
+    api.immich
+      .albumPreview(selectedImmichAlbum.id)
+      .then((preview) => {
+        if (cancelled) return
+        setImmichPreview(preview)
+        setCoverImmichAssetId((prev) => prev ?? preview.thumbnail_asset_id ?? preview.preview_assets[0]?.id ?? null)
+      })
+      .catch(() => {
+        if (!cancelled) setImmichPreview(null)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingImmichPreview(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isEdit, selectedImmichAlbum?.id, immichStatus?.enabled])
 
   // The ?projeto= preset can change while the create form stays mounted
   // (same route, new query). Re-apply it only while the form is untouched
@@ -333,7 +369,10 @@ export function TripEditPage() {
             ? { clear_immich_album: true }
             : {}
         : selectedImmichAlbum
-          ? { immich_album_id: selectedImmichAlbum.id }
+          ? {
+              immich_album_id: selectedImmichAlbum.id,
+              ...(coverImmichAssetId ? { cover_immich_asset_id: coverImmichAssetId } : {}),
+            }
           : {}),
     }
 
@@ -363,6 +402,9 @@ export function TripEditPage() {
   const handleSelectImmichAlbum = (album: ImmichAlbumSummary) => {
     const previousDescription = selectedImmichAlbum?.description?.trim() ?? ''
     setSelectedImmichAlbum(album)
+    setCoverImmichAssetId(album.thumbnail_asset_id ?? null)
+    setDismissedPlaceKeys([])
+    setPlaceSuggestionError('')
     setTitle(album.name.slice(0, 255))
 
     const rawStart = toIsoDate(album.start_date, user)
@@ -384,6 +426,103 @@ export function TripEditPage() {
       setNotes(nextDescription)
     } else if (previousDescription && notes.trim() === previousDescription) {
       setNotes('')
+    }
+  }
+
+  const placeSuggestionKey = (s: ImmichPlaceSuggestion) =>
+    `${s.name.toLowerCase()}|${(s.country ?? '').toLowerCase()}`
+
+  const filterVisitDatesToTrip = (dates: string[]): string[] => {
+    if (!startDate) return dates
+    const effectiveEnd = endDate || startDate
+    return dates.filter((d) => d >= startDate && d <= effectiveEnd)
+  }
+
+  const addSuggestedPlace = async (suggestion: ImmichPlaceSuggestion) => {
+    const key = placeSuggestionKey(suggestion)
+    setPlaceSuggestionError('')
+    setAddingPlaceKey(key)
+    try {
+      const visitDates = filterVisitDatesToTrip(suggestion.visit_dates)
+      if (suggestion.matched_place_id) {
+        const matchedId = suggestion.matched_place_id
+        setPlaces((prev) =>
+          prev.some((p) => p.id === matchedId)
+            ? prev
+            : [
+                ...prev,
+                {
+                  id: matchedId,
+                  name: suggestion.matched_place_name ?? suggestion.name,
+                  place_type: suggestion.matched_place_type ?? 'vila/cidade',
+                  hierarchy: suggestion.matched_place_hierarchy,
+                  visit_dates: visitDates,
+                },
+              ],
+        )
+        return
+      }
+      const results = await api.places.search(suggestion.query || suggestion.name)
+      const best = results[0]
+      if (!best) {
+        setPlaceSuggestionError(t('tripEdit.immichPlaceNotFound', { name: suggestion.name }))
+        return
+      }
+      const imported = await api.places.import(best)
+      setPlaces((prev) =>
+        prev.some((p) => p.id === imported.id)
+          ? prev
+          : [
+              ...prev,
+              {
+                id: imported.id,
+                name: imported.name,
+                place_type: imported.place_type,
+                hierarchy: imported.hierarchy,
+                visit_dates: visitDates,
+              },
+            ],
+      )
+    } catch (err) {
+      setPlaceSuggestionError(getErrorMessage(err, t('placePicker.importError')))
+    } finally {
+      setAddingPlaceKey(null)
+    }
+  }
+
+  const remainingPlaceSuggestions = (immichPreview?.suggested_places ?? []).filter((s) => {
+    const key = placeSuggestionKey(s)
+    if (dismissedPlaceKeys.includes(key)) return false
+    if (s.matched_place_id && places.some((p) => p.id === s.matched_place_id)) return false
+    if (places.some((p) => p.name.toLowerCase() === s.name.toLowerCase())) return false
+    return true
+  })
+
+  const handleAddAllSuggestedPlaces = async () => {
+    if (isAddingAllPlaces || addingPlaceKey) return
+    setIsAddingAllPlaces(true)
+    try {
+      for (const suggestion of remainingPlaceSuggestions) {
+        await addSuggestedPlace(suggestion)
+      }
+    } finally {
+      setIsAddingAllPlaces(false)
+    }
+  }
+
+  const remainingPeopleSuggestions = (immichPreview?.suggested_people ?? []).filter((name) => {
+    const cf = name.toLowerCase()
+    if (otherCompanions.some((n) => n.toLowerCase() === cf)) return false
+    if (companions.some((u) => u.username.toLowerCase() === cf)) return false
+    return true
+  })
+
+  const addSuggestedPerson = (name: string) => {
+    const matchedUser = users.find((u) => u.username.toLowerCase() === name.toLowerCase())
+    if (matchedUser) {
+      setParticipantIds((prev) => (prev.includes(matchedUser.id) ? prev : [...prev, matchedUser.id]))
+    } else {
+      addOtherCompanion(name)
     }
   }
 
@@ -469,14 +608,24 @@ export function TripEditPage() {
 
           {!isEdit && creationMode === 'immich' && immichStatus?.server_configured && (
             <div className="rounded-2xl border border-line bg-bg/50 p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
                   <HardDrive size={15} className="text-primary" aria-hidden="true" />
                   {t('tripEdit.immichModeTitle')}
                 </span>
+                {immichStatus.enabled && (
+                  <Link
+                    to="/viagens/importar-immich"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                  >
+                    <Layers size={13} aria-hidden="true" />
+                    {t('tripEdit.immichBatchLink')}
+                  </Link>
+                )}
               </div>
 
               {selectedImmichAlbum ? (
+                <div className="space-y-3">
                 <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5">
                   {selectedImmichAlbum.thumbnail_url ? (
                     <img
@@ -516,13 +665,64 @@ export function TripEditPage() {
                     )}
                     <button
                       type="button"
-                      onClick={() => setSelectedImmichAlbum(null)}
+                      onClick={() => {
+                        setSelectedImmichAlbum(null)
+                        setCoverImmichAssetId(null)
+                        setImmichPreview(null)
+                      }}
                       aria-label={t('trip.immichUnlink')}
                       className="grid h-7 w-7 place-items-center rounded-full text-muted transition-colors hover:bg-red-600/10 hover:text-red-600"
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
                   </div>
+                </div>
+
+                {isLoadingImmichPreview ? (
+                  <p className="flex items-center gap-1.5 text-xs text-muted">
+                    <Loader2 size={13} className="animate-spin" aria-hidden="true" />
+                    {t('tripEdit.immichLoadingPreview')}
+                  </p>
+                ) : immichPreview && immichPreview.preview_assets.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted">{t('tripEdit.immichCoverHint')}</p>
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                      {immichPreview.preview_assets.slice(0, 6).map((asset) => {
+                        const isCover = asset.id === coverImmichAssetId
+                        return (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() => setCoverImmichAssetId(asset.id)}
+                            aria-pressed={isCover}
+                            aria-label={isCover ? t('tripEdit.immichCoverSelected') : t('tripEdit.immichSelectAsCover')}
+                            className={`group relative aspect-square overflow-hidden rounded-xl border transition-all ${
+                              isCover
+                                ? 'border-primary ring-2 ring-primary'
+                                : 'border-line hover:border-primary/50'
+                            }`}
+                          >
+                            <img
+                              src={asset.thumbnail_url}
+                              alt=""
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                            <span
+                              className={`absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full transition-opacity ${
+                                isCover
+                                  ? 'bg-primary text-white opacity-100 shadow'
+                                  : 'bg-black/55 text-white opacity-0 group-hover:opacity-100'
+                              }`}
+                            >
+                              <Star size={11} className={isCover ? 'fill-current' : ''} aria-hidden="true" />
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
                 </div>
               ) : !immichStatus.enabled ? (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
@@ -586,6 +786,69 @@ export function TripEditPage() {
               <label className="block text-sm font-medium">{t('tripEdit.placesLabel')}</label>
               <InfoTooltip text={t('tripStops.hint')} />
             </div>
+            {!isEdit && remainingPlaceSuggestions.length > 0 && (
+              <div className="mb-3 rounded-2xl border border-line bg-bg/50 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <MapPin size={13} className="text-primary" aria-hidden="true" />
+                    {t('tripEdit.immichSuggestedPlaces')}
+                  </span>
+                  {remainingPlaceSuggestions.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={isAddingAllPlaces || addingPlaceKey !== null}
+                      onClick={handleAddAllSuggestedPlaces}
+                      className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                    >
+                      {isAddingAllPlaces ? t('tripEdit.immichPlaceAdding') : t('tripEdit.immichAddAllPlaces')}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {remainingPlaceSuggestions.map((s) => {
+                    const key = placeSuggestionKey(s)
+                    const isAdding = addingPlaceKey === key
+                    return (
+                      <span
+                        key={key}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface py-1 pl-2.5 pr-1 text-xs text-ink"
+                      >
+                        <button
+                          type="button"
+                          disabled={addingPlaceKey !== null || isAddingAllPlaces}
+                          onClick={() => addSuggestedPlace(s)}
+                          className="inline-flex items-center gap-1 font-medium hover:text-primary disabled:opacity-50"
+                        >
+                          {isAdding ? (
+                            <Loader2 size={11} className="animate-spin text-primary" aria-hidden="true" />
+                          ) : (
+                            <Plus size={11} className="text-primary" aria-hidden="true" />
+                          )}
+                          <span>{s.matched_place_name ?? s.name}</span>
+                          {s.visit_dates.length > 0 && (
+                            <span className="text-[11px] font-normal text-muted">
+                              ({s.visit_dates.length}d)
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAdding}
+                          onClick={() => setDismissedPlaceKeys((prev) => [...prev, key])}
+                          aria-label={t('tripStops.remove', { name: s.name })}
+                          className="grid h-5 w-5 place-items-center rounded-full text-muted hover:bg-fill hover:text-ink"
+                        >
+                          <X size={11} aria-hidden="true" />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+                {placeSuggestionError && (
+                  <p className="text-xs text-red-700 dark:text-red-300">{placeSuggestionError}</p>
+                )}
+              </div>
+            )}
             <TripStopsEditor stops={places} onChange={setPlaces} startDate={startDate} endDate={endDate} />
           </div>
 
@@ -788,6 +1051,41 @@ export function TripEditPage() {
                 </ul>
               )}
             </div>
+            {!isEdit && remainingPeopleSuggestions.length > 0 && (
+              <div className="mt-2.5 rounded-2xl border border-line bg-bg/50 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <Users size={13} className="text-primary" aria-hidden="true" />
+                    {t('tripEdit.immichSuggestedPeople')}
+                  </span>
+                  {remainingPeopleSuggestions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => remainingPeopleSuggestions.forEach(addSuggestedPerson)}
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      {t('tripEdit.immichAddAllPeople')}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {remainingPeopleSuggestions.map((person) => {
+                    const isAppUser = users.some((u) => u.username.toLowerCase() === person.toLowerCase())
+                    return (
+                      <button
+                        key={person}
+                        type="button"
+                        onClick={() => addSuggestedPerson(person)}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-primary/40 hover:text-primary"
+                      >
+                        <Plus size={11} className="text-primary" aria-hidden="true" />
+                        <span>{isAppUser ? `@${person}` : person}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="border-t border-line pt-5 space-y-4">
