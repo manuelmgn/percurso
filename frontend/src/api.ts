@@ -17,6 +17,7 @@ import type {
   ProjectListItem,
   ProjectCreate,
   ProjectUpdate,
+  ProjectPhotoItem,
   SmartFilterOptions,
   StatsResponse,
   Place,
@@ -335,6 +336,7 @@ export const api = {
     list: () => fetchJson<ProjectListItem[]>('/api/projects/'),
     smartOptions: () => fetchJson<SmartFilterOptions>('/api/projects/smart-options'),
     get: (id: number) => fetchJson<Project>(`/api/projects/${id}`),
+    photos: (id: number) => fetchJson<ProjectPhotoItem[]>(`/api/projects/${id}/photos`),
     create: (data: ProjectCreate) => fetchJson<Project>('/api/projects/', {
       method: 'POST',
       body: JSON.stringify(data),

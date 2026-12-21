@@ -1891,6 +1891,47 @@ def main():
         if c['name'] == 'José':
             client1.delete(f"/api/me/companions/{c['id']}")
 
+    # =========================================================================
+    # Project album: aggregates local (and Immich) photos per visible trip
+    # =========================================================================
+    r_alb_proj = client1.post('/api/projects/', json={'name': 'Projeto Álbum', 'visibility': 'all'})
+    alb_proj_id = r_alb_proj.json()['id']
+    r_alb_pub = client1.post('/api/trips/', json={
+        'title': 'Viagem Pública Álbum',
+        'start_date': '2025-05-01',
+        'end_date': '2025-05-02',
+        'visibility': 'all',
+        'project_ids': [alb_proj_id],
+    })
+    r_alb_priv = client1.post('/api/trips/', json={
+        'title': 'Viagem Privada Álbum',
+        'start_date': '2025-05-03',
+        'end_date': '2025-05-04',
+        'visibility': 'private',
+        'project_ids': [alb_proj_id],
+    })
+    alb_pub_id = r_alb_pub.json()['id']
+    alb_priv_id = r_alb_priv.json()['id']
+    img_bytes = make_image()
+    client1.post(f'/api/trips/{alb_pub_id}/photos/', files=[('files', ('pub.png', img_bytes, 'image/png'))])
+    client1.post(f'/api/trips/{alb_priv_id}/photos/', files=[('files', ('priv.png', img_bytes, 'image/png'))])
+
+    r_alb_c1 = client1.get(f'/api/projects/{alb_proj_id}/photos')
+    check('project album returns all visible trip photos for creator',
+          r_alb_c1.status_code == 200 and len(r_alb_c1.json()) == 2
+          and all(item['source'] == 'local' for item in r_alb_c1.json()),
+          str(r_alb_c1.text)[:200])
+
+    r_alb_c2 = client2.get(f'/api/projects/{alb_proj_id}/photos')
+    check('project album hides photos from non-visible trips',
+          r_alb_c2.status_code == 200 and len(r_alb_c2.json()) == 1
+          and r_alb_c2.json()[0]['trip_id'] == alb_pub_id,
+          str(r_alb_c2.text)[:200])
+
+    client1.delete(f'/api/trips/{alb_pub_id}')
+    client1.delete(f'/api/trips/{alb_priv_id}')
+    client1.delete(f'/api/projects/{alb_proj_id}')
+
     # Final summary
     passed = sum(1 for _, s, _ in results if s == 'PASS')
     failed = sum(1 for _, s, _ in results if s == 'FAIL')

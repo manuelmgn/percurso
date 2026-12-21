@@ -1,16 +1,20 @@
+import asyncio
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.database import get_db
 from app.auth import get_current_user, validate_csrf
-from app.models import User, Project, Place, Trip, TripProject
+from app.models import User, Project, Place, Trip, TripProject, Photo
 from app.schemas import (
     MAX_BULK_IMPORT_LINES,
     ProjectCreate,
     ProjectUpdate,
     ProjectResponse,
     ProjectListResponse,
+    ProjectPhotoItem,
     SmartFilterOptionsResponse,
     BulkImportRequest,
     BulkImportResponse,
@@ -19,7 +23,7 @@ from app.schemas import (
     UserResponse,
 )
 from app.serializers import to_search_result, to_trip_list_responses, to_project_list_responses
-from app.services import project_service, place_service, activity_service, visibility_service, smart_project_service
+from app.services import project_service, place_service, activity_service, visibility_service, smart_project_service, immich_service
 from app.models.enums import EntityAction, EntityType
 from app.routers.guards import get_visible_project_or_404, get_editable_project_or_404
 
@@ -70,6 +74,105 @@ async def get_project(
 ):
     project = get_visible_project_or_404(db, project_id, user)
     return await _project_to_response(db, user, project)
+
+
+@router.get("/{project_id}/photos", response_model=list[ProjectPhotoItem])
+async def get_project_photos(
+    project_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Aggregate app-uploaded and Immich photos from all visible trips in a project."""
+    project = get_visible_project_or_404(db, project_id, user)
+    if project.is_smart:
+        return []
+
+    trips = (
+        db.query(Trip)
+        .options(joinedload(Trip.immich_owner), joinedload(Trip.creator))
+        .filter(
+            TripProject.project_id == project.id,
+            TripProject.trip_id == Trip.id,
+            visibility_service._trip_is_visible_condition(user.id),
+        )
+        .order_by(Trip.start_date.asc(), Trip.id.asc())
+        .all()
+    )
+    if not trips:
+        return []
+
+    trip_ids = [t.id for t in trips]
+    local_photos = (
+        db.query(Photo)
+        .filter(Photo.trip_id.in_(trip_ids))
+        .order_by(Photo.position.asc(), Photo.created_at.asc(), Photo.id.asc())
+        .all()
+    )
+    local_by_trip: dict[int, list[ProjectPhotoItem]] = {t.id: [] for t in trips}
+    trip_by_id = {t.id: t for t in trips}
+    for p in local_photos:
+        t = trip_by_id[p.trip_id]
+        local_by_trip[p.trip_id].append(
+            ProjectPhotoItem(
+                id=f"local-{p.id}",
+                source="local",
+                trip_id=p.trip_id,
+                trip_title=t.title,
+                thumbnail_url=p.url,
+                url=p.url,
+                caption=p.caption,
+                taken_at=p.taken_at.isoformat() if p.taken_at else None,
+                lat=p.lat,
+                lon=p.lon,
+                width=p.width,
+                height=p.height,
+            )
+        )
+
+    immich_by_trip: dict[int, list[ProjectPhotoItem]] = {t.id: [] for t in trips}
+    if settings.immich_server_configured:
+        immich_tasks: list[tuple[Trip, object]] = []
+        for t in trips:
+            album_id, owner_id, api_key, external_url_override = immich_service.resolve_trip_immich_context(t, user)
+            if album_id and api_key:
+                immich_tasks.append((
+                    t,
+                    immich_service.get_album(
+                        api_key,
+                        album_id,
+                        trip_id=t.id,
+                        owner_id=owner_id,
+                        external_url_override=external_url_override,
+                    ),
+                ))
+        if immich_tasks:
+            results = await asyncio.gather(*(coro for _, coro in immich_tasks), return_exceptions=True)
+            for (t, _), res in zip(immich_tasks, results):
+                if isinstance(res, Exception) or not isinstance(res, dict):
+                    continue
+                for asset in res.get("assets") or []:
+                    immich_by_trip[t.id].append(
+                        ProjectPhotoItem(
+                            id=f"immich-{t.id}-{asset['id']}",
+                            source="immich",
+                            trip_id=t.id,
+                            trip_title=t.title,
+                            thumbnail_url=asset["thumbnail_url"],
+                            url=asset["preview_url"],
+                            caption=asset.get("caption"),
+                            taken_at=asset.get("taken_at"),
+                            lat=asset.get("lat"),
+                            lon=asset.get("lon"),
+                            width=asset.get("width"),
+                            height=asset.get("height"),
+                        )
+                    )
+
+    items: list[ProjectPhotoItem] = []
+    for t in trips:
+        items.extend(local_by_trip[t.id])
+        items.extend(immich_by_trip[t.id])
+    return items
 
 
 @router.patch("/{project_id}", response_model=ProjectResponse)

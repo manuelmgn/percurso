@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext'
 import { api, ApiError } from '@/api'
 import { toPlaceMarkers, VisitedPlacesMap } from '@/components/VisitedPlacesMap'
 import { TripCard } from '@/components/ui/TripCard'
+import { MemoriesSection } from '@/components/MemoriesSection'
 import { CreateButton } from '@/components/ui/CreateButton'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
 import { Header } from '@/components/Header'
@@ -42,14 +43,16 @@ function Stat({
   label,
   shortLabel,
   className,
+  to,
 }: {
   value: number
   label: string
   shortLabel?: string
   className: string
+  to?: string
 }) {
-  return (
-    <div className="rounded-2xl bg-bg/80 p-3 dark:bg-fill/40">
+  const inner = (
+    <>
       <p className={`font-display text-2xl font-bold tabular-nums sm:text-3xl ${className}`}>{value}</p>
       <p className="mt-1 text-[13px] text-muted" title={shortLabel ? label : undefined}>
         {shortLabel ? (
@@ -61,8 +64,19 @@ function Stat({
           label
         )}
       </p>
-    </div>
+    </>
   )
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="block rounded-2xl bg-bg/80 p-3 transition-colors hover:bg-line/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-fill/40 dark:hover:bg-fill/70"
+      >
+        {inner}
+      </Link>
+    )
+  }
+  return <div className="rounded-2xl bg-bg/80 p-3 dark:bg-fill/40">{inner}</div>
 }
 
 export function DashboardPage() {
@@ -264,12 +278,12 @@ export function DashboardPage() {
               <span className="stats-label-short" aria-hidden="true">{t('stats.yearInNumbersShort')}</span>
             </h2>
             <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-4">
-              <Stat value={stats?.summary.trip_count ?? trips.length} label={t('stats.trips')} className="text-primary" />
-              <Stat value={stats?.summary.place_count ?? visitedPlaces.length} label={t('stats.places')} shortLabel={t('stats.placesShort')} className="text-coral" />
-              <Stat value={regionCount} label={t('stats.regions')} className="text-ink" />
+              <Stat value={stats?.summary.trip_count ?? trips.length} label={t('stats.trips')} className="text-primary" to="/viagens" />
+              <Stat value={stats?.summary.place_count ?? visitedPlaces.length} label={t('stats.places')} shortLabel={t('stats.placesShort')} className="text-coral" to="/lugares" />
+              <Stat value={regionCount} label={t('stats.regions')} className="text-ink" to="/lugares?tipo=regiao" />
               <Stat value={stats?.summary.companion_count ?? 0} label={t('stats.companions')} shortLabel={t('stats.companionsShort')} className="text-plum dark:text-plum-tint" />
-              <Stat value={stats?.summary.active_projects ?? activeProjects} label={t('stats.activeProjects')} className="text-plum dark:text-plum-tint" />
-              <Stat value={stats?.summary.completed_projects ?? completedProjectsCount} label={t('stats.completedProjects')} className="text-coral" />
+              <Stat value={stats?.summary.active_projects ?? activeProjects} label={t('stats.activeProjects')} className="text-plum dark:text-plum-tint" to="/projetos?tipo=ativos" />
+              <Stat value={stats?.summary.completed_projects ?? completedProjectsCount} label={t('stats.completedProjects')} className="text-coral" to="/projetos?tipo=completados" />
             </div>
             {user?.yearly_trip_goal != null && (
               <div className="mt-auto pt-5">
@@ -280,6 +294,9 @@ export function DashboardPage() {
           </div>
         </aside>
       </section>
+
+      {/* Recordações */}
+      <MemoriesSection trips={trips} prefs={user} />
 
       {/* Viagens recentes */}
       <section>

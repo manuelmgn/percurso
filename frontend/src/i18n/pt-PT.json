@@ -72,6 +72,9 @@
   "dashboard.highlightCompleted": "Projeto concluído ✓",
   "dashboard.highlightNewTrip": "Nova viagem registada",
   "dashboard.nextTrip": "Próxima viagem",
+  "dashboard.memories": "Recordações",
+  "dashboard.memoriesAgo.one": "Há {count} ano",
+  "dashboard.memoriesAgo.other": "Há {count} anos",
   "pinButton.pinAria": "Fixar {label}",
   "pinButton.unpinAria": "Desfixar {label}",
   "pinButton.error": "Não foi possível atualizar o pin.",
@@ -670,6 +673,8 @@
   "projects.kpiVisited": "Visitados",
   "projects.kpiPending": "Pendentes",
   "projects.kpiProgress": "Progresso",
+  "projects.albumTitle": "Álbum de fotografias",
+  "projects.albumLoadError": "Não foi possível carregar o álbum do projeto.",
   "trip.coverHeroAlt": "Fotografia de capa da viagem {title}",
   "dashboard.openTrip": "Abrir viagem"
 }

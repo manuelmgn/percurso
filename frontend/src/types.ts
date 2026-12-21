@@ -490,6 +490,21 @@ export interface PhotoCaptionUpdate {
   caption?: string
 }
 
+export interface ProjectPhotoItem {
+  id: string
+  source: 'local' | 'immich'
+  trip_id: number
+  trip_title: string | null
+  thumbnail_url: string
+  url: string
+  caption: string | null
+  taken_at: string | null
+  lat: number | null
+  lon: number | null
+  width: number | null
+  height: number | null
+}
+
 // Activity types
 export type ActivityAction = 'created' | 'updated' | 'deleted'
 export type ActivityEntityType = 'trip' | 'project' | 'place' | 'user'

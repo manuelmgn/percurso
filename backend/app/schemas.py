@@ -597,6 +597,23 @@ class PhotoOrderUpdate(BaseModel):
     photo_ids: list[int] = Field(..., min_length=0)
 
 
+class ProjectPhotoItem(BaseModel):
+    """Unified photo entry for a project's album (app-uploaded or Immich)."""
+
+    id: str
+    source: Literal["local", "immich"]
+    trip_id: int
+    trip_title: Optional[str] = None
+    thumbnail_url: str
+    url: str
+    caption: Optional[str] = None
+    taken_at: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+
+
 # --- Search schemas ---
 
 class SearchResult(BaseModel):

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '@/api'
 import { PageShell } from '@/components/PageShell'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
@@ -30,6 +30,15 @@ interface PlacesFilters {
 }
 
 const DEFAULT_FILTERS: PlacesFilters = { query: '', placeType: '', status: 'all', sort: 'alpha' }
+
+function resolvePlaceTypeParam(raw: string | null): PlaceType | '' {
+  if (!raw) return ''
+  const trimmed = raw.trim()
+  if (trimmed.toLowerCase() === 'regiao' || trimmed.toLowerCase() === 'região') {
+    return 'região/comunidade'
+  }
+  return PLACE_TYPES.includes(trimmed as PlaceType) ? (trimmed as PlaceType) : ''
+}
 
 
 // A place counts as visited when it appears in a visible trip OR carries a
@@ -62,6 +71,13 @@ export function PlacesPage() {
   // Filters are remembered per user, so they survive sessions without leaking
   // to other users of the same device (shared hook).
   const [filters, setFilters] = usePersistentFilters<PlacesFilters>('lugares:filters', user?.id, DEFAULT_FILTERS)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tipoParam = resolvePlaceTypeParam(searchParams.get('tipo'))
+  useEffect(() => {
+    if (tipoParam) {
+      setFilters({ ...DEFAULT_FILTERS, placeType: tipoParam })
+    }
+  }, [tipoParam, setFilters])
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 768px)').matches : true,
   )
@@ -140,7 +156,12 @@ export function PlacesPage() {
     window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
   }
 
-  const updateFilters = (patch: Partial<PlacesFilters>) => setFilters((prev) => ({ ...prev, ...patch }))
+  const updateFilters = (patch: Partial<PlacesFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }))
+    if ('placeType' in patch && searchParams.has('tipo')) {
+      setSearchParams({}, { replace: true })
+    }
+  }
   const hasActiveFilters =
     filters.query.trim() !== '' || filters.placeType !== '' || filters.status !== 'all'
 
@@ -299,7 +320,10 @@ export function PlacesPage() {
           <ListResultsShell
             totalCount={visiblePlaces.length}
             hasActiveFilters={hasActiveFilters}
-            onClearFilters={() => setFilters(DEFAULT_FILTERS)}
+            onClearFilters={() => {
+              setFilters(DEFAULT_FILTERS)
+              if (searchParams.has('tipo')) setSearchParams({}, { replace: true })
+            }}
             noResultsMessage={t('places.noResults')}
           >
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -7,6 +7,7 @@ import { PlacePicker, type PickedPlace } from '@/components/PlacePicker'
 import { MapView, type MapMarker, type MapPolygon } from '@/components/MapView'
 import { PinButton } from '@/components/PinButton'
 import { ProjectPlacesSection } from '@/components/ProjectPlacesSection'
+import { ProjectAlbum } from '@/components/ProjectAlbum'
 import { SmartProjectDetail } from '@/components/SmartProjectDetail'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
@@ -844,6 +845,8 @@ export function ProjectDetailPage() {
         </div>
         )}
       </div>
+
+      <ProjectAlbum projectId={project.id} />
 
       <div className="card">
         <h3 className="mb-3 font-display text-lg font-semibold">{t('projects.associatedTrips')}</h3>

@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from '@/i18n'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/api'
@@ -26,6 +26,15 @@ const DEFAULT_FILTERS: ProjectFilters = { query: '', sort: 'recent', status: 'to
 
 const STATUS_FILTERS: ProjectStatusFilter[] = ['todos', 'ativos', 'concluidos']
 
+function resolveProjectStatusParam(raw: string | null): ProjectStatusFilter | null {
+  if (!raw) return null
+  const lower = raw.trim().toLowerCase()
+  if (lower === 'ativos') return 'ativos'
+  if (lower === 'completados' || lower === 'concluidos' || lower === 'concluídos') return 'concluidos'
+  if (lower === 'todos') return 'todos'
+  return null
+}
+
 export function ProjectsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -36,6 +45,13 @@ export function ProjectsPage() {
   )
   // Filters survive navigation, scoped per user (shared hook).
   const [filters, setFilters] = usePersistentFilters<ProjectFilters>('projetos:filters', user?.id, DEFAULT_FILTERS)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tipoParam = resolveProjectStatusParam(searchParams.get('tipo'))
+  useEffect(() => {
+    if (tipoParam) {
+      setFilters({ ...DEFAULT_FILTERS, status: tipoParam })
+    }
+  }, [tipoParam, setFilters])
 
   const visibleProjects = useMemo(() => {
     const query = filters.query.trim().toLowerCase()
@@ -106,7 +122,10 @@ export function ProjectsPage() {
           <ListResultsShell
             totalCount={visibleProjects.length}
             hasActiveFilters={hasActiveFilters}
-            onClearFilters={() => setFilters(DEFAULT_FILTERS)}
+            onClearFilters={() => {
+              setFilters(DEFAULT_FILTERS)
+              if (searchParams.has('tipo')) setSearchParams({}, { replace: true })
+            }}
             noResultsMessage={t('projects.noResults')}
             toolbarLeft={
               <nav className="flex flex-wrap gap-2" aria-label={t('projects.filters')}>
@@ -116,7 +135,10 @@ export function ProjectsPage() {
                     type="button"
                     className="chip"
                     data-active={filters.status === f}
-                    onClick={() => setFilters((prev) => ({ ...prev, status: f }))}
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, status: f }))
+                      if (searchParams.has('tipo')) setSearchParams({}, { replace: true })
+                    }}
                   >
                     {t(`projects.filter.${f}`)}
                   </button>
